@@ -865,6 +865,40 @@ function handleQuad(s) {
 }
 
 /* ---------- mask helpers ---------- */
+/* SAM low-res logits (4 x 256 x 256, padded 1024 frame) -> work-size logits */
+function upLow(all, k) {
+  const w = W.w, h = W.h, out = new Float32Array(w * h), base = k * 65536, s = 0.25;
+  for (let y = 0; y < h; y++) {
+    const v = clamp((y + 0.5) * s - 0.5, 0, 255), y0 = Math.floor(v), y1 = Math.min(255, y0 + 1), fy = v - y0;
+    for (let x = 0; x < w; x++) {
+      const u = clamp((x + 0.5) * s - 0.5, 0, 255), x0 = Math.floor(u), x1 = Math.min(255, x0 + 1), fx = u - x0;
+      const a = all[base + y0 * 256 + x0], b = all[base + y0 * 256 + x1], c = all[base + y1 * 256 + x0], d = all[base + y1 * 256 + x1];
+      out[y * w + x] = (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
+    }
+  }
+  return out;
+}
+/* The candidate sizes worth offering, smallest first. */
+function levelOrder(r) {
+  let ks = [0, 1, 2, 3].filter((k) => r.area[k] > 0.0005 && r.stab[k] > 0.5);
+  if (!ks.includes(r.pick)) ks.push(r.pick);
+  ks.sort((a, b) => r.area[a] - r.area[b]);
+  const out = [];
+  for (const k of ks) {
+    const last = out[out.length - 1];
+    if (last != null && Math.abs(r.area[k] - r.area[last]) < Math.max(0.004, r.area[last] * 0.04)) { if (k === r.pick) out[out.length - 1] = k; continue; }
+    out.push(k);
+  }
+  return out;
+}
+function binMask(logits) { const m = new Uint8Array(logits.length); for (let i = 0; i < m.length; i++) if (logits[i] > 0) m[i] = 255; return m; }
+function meanColor(m) {
+  const d = W.img.data; let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < m.length; i += 3) if (m[i] > 127) { r += d[i * 4]; g += d[i * 4 + 1]; b += d[i * 4 + 2]; n++; }
+  return n ? [r / n / 255, g / n / 255, b / n / 255] : [0, 0, 0];
+}
+const colorDist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / Math.sqrt(3);
+function coverOf(a, b) { let i = 0, n = 0; for (let k = 0; k < a.length; k += 2) if (a[k] > 127) { n++; if (b[k] > 127) i++; } return n ? i / n : 0; }
 function logitsToMask(logits, refine = true) {
   const n = W.w * W.h, p = new Float32Array(n);
   for (let i = 0; i < n; i++) p[i] = 1 / (1 + Math.exp(-logits[i] * 1.6));
@@ -886,7 +920,7 @@ function iou(a, b) { let i = 0, u = 0; for (let k = 0; k < a.length; k += 2) { c
 /* ============================================================ SAM client */
 const SAM = {
   worker: null, ready: false, failed: false, loading: null, seq: 0, pending: new Map(),
-  prog: { 'sam-encoder0': [0, 18771461], 'sam-encoder1': [0, 18771461], 'sam-decoder0': [0, 11000248], 'sam-decoder1': [0, 11000248] }, onProgress: null, encoded: false,
+  prog: {}, onProgress: null, encoded: false,
   start() {
     if (this.loading) return this.loading;
     try { this.worker = new Worker('sam-worker.js'); }
@@ -914,7 +948,8 @@ const SAM = {
   decode(points, maskInput) { return this.call({ type: 'decode', points, maskInput: maskInput || null }); }
 };
 
-/* Hover preview: only the newest request matters. */
+/* Hover preview: only the newest request matters. Scrolling steps through
+   the candidate sizes SAM offers for the point under the cursor. */
 const Hover = {
   busy: false, want: null, last: null, token: 0,
   request(x, y) { this.want = [x, y]; if (!this.busy) this.run(); },
@@ -924,39 +959,75 @@ const Hover = {
     try {
       const r = await SAM.decode([[x, y, 1]]);
       if (tok === this.token) {
-        const m = new Uint8Array(W.w * W.h); let c = 0;
-        for (let i = 0; i < m.length; i++) if (r.mask[i] > 0) { m[i] = 255; c++; }
-        this.last = { x, y, logits: r.mask, mask: m, count: c };
-        UI.setHoverMask(this.last);
+        const order = levelOrder(r);
+        this.last = { x, y, r, order, li: Math.max(0, order.indexOf(r.pick)), logits: r.mask };
+        this.show();
       }
     } catch (e) { /* ignore transient */ }
     this.busy = false;
     if (this.want) this.run();
   },
+  step(d) {
+    const h = this.last; if (!h) return false;
+    const li = clamp(h.li + d, 0, h.order.length - 1); if (li === h.li) return true;
+    h.li = li; h.logits = h.order[li] === h.r.pick ? h.r.mask : upLow(h.r.low, h.order[li]); this.show(); return true;
+  },
+  show() { const h = this.last; const m = binMask(h.logits); let c = 0; for (let i = 0; i < m.length; i += 4) if (m[i]) c++; UI.setHoverMask({ x: h.x, y: h.y, mask: m, count: c * 4, li: h.li, n: h.order.length }); },
   clear() { this.token++; this.want = null; this.last = null; }
 };
 
-async function detectFloor() {
-  const pts = [[0.5, 0.93], [0.3, 0.9], [0.7, 0.9], [0.5, 0.8], [0.16, 0.96], [0.84, 0.96]];
-  const cands = [];
-  for (const p of pts) {
-    const r = await SAM.decode([[p[0] * W.w, p[1] * W.h, 1]]);
-    const m = new Uint8Array(W.w * W.h); for (let i = 0; i < m.length; i++) if (r.mask[i] > 0) m[i] = 255;
-    const st = maskStats(m);
-    if (st.frac < 0.03 || st.frac > 0.85 || st.cy < 0.45) continue;
-    const score = st.bottom * 1.5 + st.wfrac + 0.4 * st.frac + (st.top > 0.2 ? 0.3 : 0) + r.iou * 0.3;
-    cands.push({ p, m, st, score, logits: r.mask });
+/* Auto floor: probe a grid of points across the lower frame, keep the most
+   floor-like size at each, then join the pieces that look like the same
+   material (floors are often split up by rugs, furniture and reflections). */
+async function detectFloor(onStep) {
+  const xs = [0.12, 0.37, 0.63, 0.88], ys = [0.96, 0.87, 0.77];
+  const cands = []; let done = 0;
+  for (const py of ys) for (const px of xs) {
+    const r = await SAM.decode([[px * W.w, py * W.h, 1]]);
+    let best = null;
+    for (const k of [0, 1, 2, 3]) {
+      if (r.stab[k] < 0.7 || r.area[k] < 0.008) continue;
+      const lg = k === r.pick ? r.mask : upLow(r.low, k), m = binMask(lg), st = maskStats(m);
+      if (st.frac > 0.85 || st.cy < 0.45 || st.top < 0.1) continue;
+      const sc = r.iou[k] + st.frac * 1.2 + st.bottom * 0.8 + st.wfrac * 0.4;
+      if (!best || sc > best.score) best = { p: [px, py], m, st, score: sc, logits: lg };
+    }
+    if (best) { best.col = meanColor(best.m); cands.push(best); }
+    if (onStep) onStep(++done / (xs.length * ys.length));
   }
   if (!cands.length) return null;
-  cands.sort((a, b) => b.score - a.score);
-  const best = cands[0];
-  if (best.st.bottom < 0.05 && best.st.wfrac < 0.4) return null;
-  const group = cands.filter((c) => c === best || iou(c.m, best.m) > 0.55);
-  let logits = best.logits;
-  if (group.length > 1) {
-    const r = await SAM.decode(group.map((c) => [c.p[0] * W.w, c.p[1] * W.h, 1]));
-    let a = 0; for (let i = 0; i < r.mask.length; i++) if (r.mask[i] > 0) a++;
-    if (a > best.st.area * 0.8) logits = r.mask;
+  // the floor is the material most probes agree on
+  for (const c of cands) c.support = cands.reduce((s, o) => s + (colorDist(c.col, o.col) < 0.1 ? o.st.frac + 0.05 : 0), 0) + c.score * 0.05;
+  cands.sort((a, b) => b.support - a.support);
+  const base = cands[0], acc = [base], union = base.m.slice();
+  // a floor piece lies on the floor: it must not rise above the floor already
+  // found in the same columns (that is how upright objects like a cooler or a
+  // cabinet, even in the floor's colour, are kept out)
+  const onFloor = (c) => {
+    const top = new Int32Array(W.w).fill(W.h);
+    for (let x = 0; x < W.w; x++) for (let y = 0; y < W.h; y++) if (union[y * W.w + x] > 127) { top[x] = y; break; }
+    let ok = 0, n = 0; const tol = 0.03 * W.h;
+    for (let i = 0; i < c.m.length; i += 3) {
+      if (c.m[i] < 128) continue; const x = i % W.w, y = (i / W.w) | 0; n++;
+      if (top[x] < W.h ? y >= top[x] - tol : c.st.bottom > 0.01) ok++;
+    }
+    return n && ok / n > 0.88;
+  };
+  for (const c of cands.slice(1)) {
+    const same = colorDist(c.col, base.col) < 0.1, cov = coverOf(c.m, union);
+    if ((cov > 0.6 || (same && c.st.frac < 0.6)) && (cov > 0.9 || onFloor(c))) { acc.push(c); for (let i = 0; i < union.length; i++) if (c.m[i]) union[i] = 255; }
+  }
+  const logits = new Float32Array(W.w * W.h).fill(-20);
+  for (const c of acc) for (let i = 0; i < logits.length; i++) if (c.logits[i] > logits[i]) logits[i] = c.logits[i];
+  if (acc.length > 1) {
+    const pts = acc.slice(0, 6).map((c) => [c.p[0] * W.w, c.p[1] * W.h, 1]);
+    const r = await SAM.decode(pts);
+    for (const k of levelOrder(r).reverse()) {
+      const lg = k === r.pick ? r.mask : upLow(r.low, k), m = binMask(lg), st = maskStats(m);
+      if (st.top < 0.1 || st.frac > 0.85) continue;
+      if (colorDist(meanColor(m), base.col) < 0.12 && coverOf(union, m) > 0.5 && coverOf(m, union) > 0.75) { for (let i = 0; i < logits.length; i++) if (lg[i] > logits[i]) logits[i] = lg[i]; }
+      break;
+    }
   }
   return logitsToMask(logits, true);
 }
@@ -1222,6 +1293,7 @@ function addRegion(mask, opts = {}) {
     for (const m of parts) created.push(newSurface('wall', m, geomFor('wall', m)));
   }
   for (const s of created) { const p = byIdAny(kind === 'floor' ? S.lastFloor : S.lastWall); if (p) setProduct(s, p, true); }
+  if (created.length === 1 && opts.lv) created[0].lv = { ...opts.lv };
   S.sel = created[0].id;
   renderRight(); renderCatalogState(); draw();
   if (created.length > 1) toast(`Found ${created.length} walls at the corners. Each one has its own perspective.`);
@@ -1314,14 +1386,14 @@ async function analyse() {
     busy('Finding your floor', 'Mapping the surfaces in your photo. This takes a few seconds.', null);
     await nextFrame();
     await SAM.encode();
-    const fm = await detectFloor();
+    const fm = await detectFloor((p) => busy('Finding your floor', 'Checking the floor around your furniture…', 0.15 + p * 0.85));
     if (fm) {
       exclusive(fm);
       W.cam = fitPitchToFloor(W.cam, fm);
       const s = newSurface('floor', fm, floorH(W.cam));
       setProduct(s, byIdAny(S.lastFloor) || byId('calacatta-bianco'), true);
       S.sel = s.id; S.undo = []; updUndo();
-      toast('Floor found and tiled. Hover a wall and click to tile it too.', 5200);
+      toast('Floor found. Missed a patch? Shift-click it to add it. Click a wall to tile it too.', 6500);
     } else {
       toast('Click the floor or a wall to select it.', 5200);
     }
@@ -1348,7 +1420,7 @@ function setTool(t) {
 function setHint() {
   const touch = matchMedia('(pointer: coarse)').matches, where = matchMedia('(max-width: 1240px)').matches ? 'from the Tiles tab' : 'on the left';
   const H = {
-    select: S.source === 'photo' ? (touch ? 'Tap a floor or wall to tile it' : 'Hover to preview a surface · Click to tile it · <kbd>Shift</kbd>-click adds to the selected one') : (touch ? 'Tap a surface to select it, then pick a tile ' + where : 'Click a surface to select it, then pick a tile ' + where),
+    select: S.source === 'photo' ? (touch ? 'Tap a floor or wall to tile it · Use Smaller / Larger if the area is off' : 'Hover a surface · <kbd>Scroll</kbd> to grow or shrink · Click to tile · <kbd>Shift</kbd>-click adds more') : (touch ? 'Tap a surface to select it, then pick a tile ' + where : 'Click a surface to select it, then pick a tile ' + where),
     add: 'Paint over areas the tiles should cover',
     erase: 'Paint over furniture or edges to remove tiles there',
     outline: touch ? 'Tap the corners of the area · Tap the first point to finish' : 'Click the corners of the area · Click the first point or press <kbd>Enter</kbd> to finish',
@@ -1369,7 +1441,7 @@ const UI = {
   setHoverMask(h) {
     if (S.tool !== 'select' || hoverSurf || !pointer || surfaceAt(h.x, h.y)) return;
     if (h.count < 50) { hoverTint = null; setHov('none'); draw(); return; }
-    hoverTint = tintFrom(h.mask); setHov('new surface'); draw();
+    hoverTint = tintFrom(h.mask); setHov(h.n > 1 ? `new surface · size ${h.li + 1} of ${h.n}` : 'new surface'); draw();
   }
 };
 let drag = null;
@@ -1410,8 +1482,9 @@ async function clickSelect(x, y, e) {
   if (hit && !(e.shiftKey || e.altKey)) { selectSurface(hit.id); return; }
   if (S.source !== 'photo') { if (!hit) toast('Use your own photo to pick other surfaces.'); return; }
   if (!SAM.encoded) { toast(SAM.failed ? 'Use Outline or Paint to mark areas on this device.' : 'Still analysing the photo…'); return; }
-  let logits = hoverWas && Math.hypot(hoverWas.x - x, hoverWas.y - y) < 4 ? hoverWas.logits : null;
-  if (!logits) { const r = await SAM.decode([[x, y, 1]]); logits = r.mask; }
+  let hv = hoverWas && Math.hypot(hoverWas.x - x, hoverWas.y - y) < 4 ? hoverWas : null;
+  if (!hv) { const r = await SAM.decode([[x, y, 1]]); const order = levelOrder(r); hv = { r, order, li: Math.max(0, order.indexOf(r.pick)), logits: r.mask }; }
+  const logits = hv.logits;
   const m = logitsToMask(logits, true);
   hoverTint = null;
   if ((e.shiftKey || e.altKey) && s) {
@@ -1420,7 +1493,15 @@ async function clickSelect(x, y, e) {
     else { exclusive(m, s); for (let i = 0; i < m.length; i++) s.mask[i] = Math.max(s.mask[i], m[i]); }
     refreshSurface(s); renderRight(); draw(); return;
   }
-  addRegion(m);
+  addRegion(m, { lv: hv.order.length > 1 ? { low: hv.r.low, pick: hv.r.pick, mask: hv.r.mask, order: hv.order, li: hv.li } : null });
+}
+function setLevel(s, d) {
+  const lv = s.lv; if (!lv) return;
+  const li = clamp(lv.li + d, 0, lv.order.length - 1); if (li === lv.li) return;
+  pushUndo(); lv.li = li;
+  const k = lv.order[li], m = logitsToMask(k === lv.pick ? lv.mask : upLow(lv.low, k), true);
+  exclusive(m, s); s.mask = m; if (S.source === 'photo') s.H = geomFor(s.kind, m);
+  refreshSurface(s); renderRight(); draw();
 }
 function bindStage() {
   ov.addEventListener('pointerdown', (e) => {
@@ -1480,6 +1561,7 @@ function bindStage() {
   ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', () => { drag = null; });
   ov.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; pointer = null; if (S.tool === 'select') { hoverTint = null; hoverSurf = null; Hover.clear(); setHov('none'); } draw(); });
   ov.addEventListener('dblclick', () => { if (S.tool === 'outline') finishOutline(false); });
+  ov.addEventListener('wheel', (e) => { if (S.tool === 'select' && !hoverSurf && Hover.last && Hover.step(e.deltaY < 0 ? 1 : -1)) e.preventDefault(); }, { passive: false });
 }
 
 /* ---------------------------------------------------------------- catalogue UI */
@@ -1561,6 +1643,7 @@ function renderRight() {
         <div class="mt">${p ? esc(`${p.sizeLabel} · ${p.finish} · ${p.material}`) : 'Pick one from the tiles list'}</div>
         ${p && !p.own ? `<a href="${p.url}" target="_blank" rel="noopener">See the range on nabinaceramic.com</a>` : ''}
       </div></div>
+      ${s.lv ? `<div class="row"><span class="lbl">Selected area</span><output>size ${s.lv.li + 1} of ${s.lv.order.length}</output></div><div class="seg" role="group" aria-label="Selected area"><button data-lvl="-1" ${s.lv.li === 0 ? 'disabled' : ''}>Smaller</button><button data-lvl="1" ${s.lv.li === s.lv.order.length - 1 ? 'disabled' : ''}>Larger</button></div>` : ''}
       <div class="seg" role="group" aria-label="Surface type"><button data-kind="floor" class="${s.kind === 'floor' ? 'on' : ''}">Floor</button><button data-kind="wall" class="${s.kind === 'wall' ? 'on' : ''}">Wall</button></div>
     </div>
     <div class="r-sec"><h2>Layout</h2>
@@ -1593,6 +1676,7 @@ function renderRight() {
     if (S.source === 'photo' || !s.H0) { s.H0 = s.H0 || s.H; s.H = geomFor(s.kind, s.mask); }
     refreshSurface(s); renderRight(); draw();
   }));
+  $$('[data-lvl]', r).forEach((b) => b.addEventListener('click', () => setLevel(s, +b.dataset.lvl)));
   $$('[data-pat]', r).forEach((b) => b.addEventListener('click', () => { pushUndo(); s.pat = +b.dataset.pat; renderRight(); draw(); }));
   $$('[data-gc]', r).forEach((b) => b.addEventListener('click', () => { pushUndo(); s.groutColor = b.dataset.gc; renderRight(); draw(); }));
   $$('input[data-k]', r).forEach((inp) => {
@@ -1706,6 +1790,7 @@ function bindUi() {
     if (e.key === 'Escape') { if ($('.modal.show')) closeModals(); else if (S.outline.length) { S.outline = []; draw(); } else setTool('select'); return; }
     if (e.key === 'Enter' && S.tool === 'outline') { finishOutline(e.shiftKey); return; }
     if ((e.key === 'Delete' || e.key === 'Backspace') && selS() && S.tool === 'select') { removeSurface(selS()); return; }
+    if ((e.key === ']' || e.key === '[') && S.tool === 'select') { if (Hover.last && !hoverSurf) Hover.step(e.key === ']' ? 1 : -1); else if (selS()) setLevel(selS(), e.key === ']' ? 1 : -1); return; }
     const map = { v: 'select', b: 'add', e: 'erase', o: 'outline', p: 'persp', c: 'compare' };
     if (map[k] && !e.ctrlKey && !e.metaKey) setTool(map[k]);
   });

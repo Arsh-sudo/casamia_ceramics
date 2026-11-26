@@ -21,7 +21,7 @@ To put it online, upload the whole folder as-is to any static host: the client's
 | app.js | Everything else: catalogue, perspective, tile rendering, tools |
 | sam-worker.js | Runs the room-detection model in the background |
 | ort.wasm.min.js, ort-wasm-simd.wasm | ONNX Runtime Web 1.17.3 (MIT licence) |
-| models/sam-encoder.onnx, sam-decoder.onnx | MobileSAM + SAM mask decoder (Apache-2.0), about 45 MB in total |
+| models/sam-encoder.onnx, sam-decoder.onnx | MobileSAM image encoder + SAM mask decoder (Apache-2.0), about 45 MB. The decoder is modified to return all 4 selection sizes. |
 | rooms/ | The 3 sample rooms (photo, surface map, perspective data) |
 
 The models download the first time someone uploads a photo, about 55 MB including the runtime. Serve the `.onnx` and `.wasm` files with long cache headers so returning visitors skip the download. Also make sure the server sends `.wasm` as `application/wasm`.
