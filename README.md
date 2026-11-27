@@ -32,7 +32,7 @@ The product list currently uses Nabina Ceramic's range as a stand-in until Casam
 
 `server.js` has no dependencies. It serves the files and runs the small relay that carries a phone photo to the computer.
 
-Any static host also works (`python3 -m http.server`, Netlify, cPanel). Everything runs except "Upload from mobile", which needs the relay. In that case the QR box explains that it switches on when the page runs on the server.
+Any static host also works (Vercel, Netlify, cPanel, `python3 -m http.server`). There, "Upload from mobile" automatically uses the free public relay at ntfy.sh instead: the phone uploads the photo to a random topic made from the 6-letter code, and the computer listens on that topic. Files there expire after 3 hours and are limited to 15 MB. Anyone who guesses the code could see the photo, so for production run `server.js` (or port its three endpoints to a Vercel function with storage) to keep photos on Casamia's own server.
 
 The page must be opened over http(s), not by double-clicking the file.
 

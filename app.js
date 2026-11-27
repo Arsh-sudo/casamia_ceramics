@@ -1212,7 +1212,12 @@ async function detectSurfaces(floorMask, onStep) {
    A customer scans the QR code on the computer, takes a photo on the phone,
    and it opens on the computer. Two back ends:
    - server: the small Node server in this folder (POST/GET api/relay/CODE)
-   - artifact: the hosted demo's own database and file store              */
+   - artifact: the hosted demo's own database and file store
+   - ntfy: any static host (Vercel, Netlify, cPanel). The photo goes through
+     the free public relay at ntfy.sh (files kept 3 hours, 15 MB max) under a
+     random topic only this page and the phone know.                        */
+const NTFY = 'https://ntfy.sh/';
+const ntfyTopic = (code) => 'casamia-vz-' + code.toLowerCase();
 const ARTIFACT_URL = 'https://claude.ai/artifact/5PKgTv7rmZsrZAjHq35gmt';
 const Relay = {
   mode: null, _init: null,
@@ -1229,12 +1234,13 @@ const Relay = {
           if (db && assets) { this.db = db; this.assets = assets; this.mode = 'artifact'; }
         }
       } catch (e) { /* not available in this view */ }
+      if (!this.mode && typeof EventSource === 'function' && location.protocol !== 'file:') this.mode = 'ntfy';
       return this.mode;
     })();
     return this._init;
   },
   newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(6)); for (const b of r) s += A[b % A.length]; return s; },
-  link(code) { return (this.mode === 'server' ? location.origin + location.pathname : ARTIFACT_URL) + '?m=' + code; },
+  link(code) { return (this.mode === 'artifact' ? ARTIFACT_URL : location.origin + location.pathname) + '?m=' + code; },
   /* calls cb(blob) once per photo; returns a stop function */
   watch(code, cb) {
     let stopped = false, seen = 0;
@@ -1257,6 +1263,22 @@ const Relay = {
       poll();
       return () => { stopped = true; };
     }
+    if (this.mode === 'ntfy') {
+      let es = null, retry = 0;
+      const open = () => {
+        if (stopped) return;
+        es = new EventSource(NTFY + ntfyTopic(code) + '/sse');
+        es.onmessage = async (ev) => {
+          let d; try { d = JSON.parse(ev.data); } catch (e) { return; }
+          const url = d && d.attachment && d.attachment.url;
+          if (!url || !/^https:\/\/ntfy\.sh\//.test(url) || !(d.time > seen)) return; seen = d.time;
+          try { const r = await fetch(url); if (r.ok) cb(await r.blob()); } catch (e) { console.warn('[relay] could not fetch photo', e); }
+        };
+        es.onerror = () => { if (es.readyState === 2 && !stopped) setTimeout(open, Math.min(30000, 2000 * ++retry)); };
+      };
+      open();
+      return () => { stopped = true; try { es && es.close(); } catch (e) { /* ignore */ } };
+    }
     if (this.mode === 'artifact') {
       const ref = this.db.doc('relay/' + code); let unsub = null;
       const val = (s) => (s && typeof s.data === 'function' ? s.data() : s);
@@ -1271,6 +1293,11 @@ const Relay = {
     if (this.mode === 'server') {
       const r = await fetch('api/relay/' + code, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type || 'image/jpeg' } });
       if (!r.ok) throw new Error('upload failed');
+      return;
+    }
+    if (this.mode === 'ntfy') {
+      const r = await fetch(NTFY + ntfyTopic(code) + '?filename=room.jpg', { method: 'PUT', body: blob });
+      if (!r.ok) throw new Error('upload failed ' + r.status);
       return;
     }
     if (this.mode === 'artifact') {
