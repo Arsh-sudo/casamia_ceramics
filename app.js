@@ -88,78 +88,80 @@ function eig3(S) {
 }
 
 /* ============================================================== catalogue
-   A sample range modelled on Nabina Ceramic's tile filters: materials
-   (porcelain, ceramic, concrete, mosaics, quartz), finishes (matt, glossy,
-   polished, lappato, silk), colours (grey, brown, white, ivory, beige) and
-   sizes (20x20 … 120x120, 328x154 slabs). Textures are procedural so the
-   page works offline; when connected to the live catalogue each product's
-   `image` replaces the generated face.
+   Products from Nabina Ceramic (nabinaceramic.com, Qatar), used until the
+   client's own feed is connected. The first five carry the SKU and price
+   shown in Nabina's online visualizer; the rest are representative items
+   from the brands and ranges Nabina lists (no SKU or price is invented for
+   them: they show "Price on request"). Textures are procedural stand-ins;
+   when the live feed is connected each product's `image` replaces them.
    tex.t: 0 marble 1 travertine 2 concrete 3 wood 4 terrazzo 5 stone relief
-          6 glaze 7 hex mosaic 8 fluted 9 speckle                          */
-const LOOKS = [['all', 'All'], ['marble', 'Marble'], ['stone', 'Stone'], ['concrete', 'Concrete'], ['wood', 'Wood look'], ['plain', 'Plain'], ['mosaic', 'Mosaic'], ['terrazzo', 'Terrazzo'], ['slab', 'Slabs']];
-const COLORS = [['White', '#f2f0ec'], ['Ivory', '#ece3cf'], ['Beige', '#d9c6a6'], ['Grey', '#9a9a98'], ['Brown', '#8a6446']];
-const CAT_URL = { tiles: 'https://www.nabinaceramic.com/en/c/tiles', slab: 'https://www.nabinaceramic.com/en/c/slab' };
-
+          6 glaze 7 hex mosaic 8 fluted 9 speckle 10 wallpaper (seamless)   */
+const CATS = [['floor', 'Floors'], ['wall', 'Walls'], ['counter', 'Countertops']];
+const NB = { tiles: 'https://nabinaceramic.com/en/c/tiles', slab: 'https://nabinaceramic.com/en/c/slab', brands: 'https://nabinaceramic.com/en/brands' };
+const COLORS = [['White', '#f2f0ec'], ['Ivory', '#ece3cf'], ['Beige', '#d9c6a6'], ['Grey', '#9a9a98'], ['Brown', '#8a6446'], ['Black', '#2a2a2c'], ['Green', '#2f6f73']];
+const MARBLE = (c, p, q) => ({ t: 0, c, p, q });
 const PRODUCTS = [
-  { id: 'calacatta-bianco', name: 'Calacatta Bianco', look: 'marble', material: 'Porcelain', finish: 'Polished', size: [60, 120], color: 'White', use: ['floor', 'wall'], out: false,
-    tex: { t: 0, c: ['#f4f2ee', '#ebe8e2', '#6f6b67', '#b59c74'], p: [1.1, 2.0, 0, 0.6], q: [0.6, 0.35, 0.03, 0.9] } },
-  { id: 'calacatta-oro-slab', name: 'Calacatta Oro Slab', look: 'slab', material: 'Porcelain', finish: 'Lappato', size: [120, 120], color: 'White', use: ['floor', 'wall'], slab: 300,
-    tex: { t: 0, c: ['#f5f2eb', '#ede7dc', '#857868', '#c29f62'], p: [1.3, 1.4, 0, 0.5], q: [0.9, 0.35, 0.036, 0.9] } },
-  { id: 'statuario-silk', name: 'Statuario Silk', look: 'marble', material: 'Porcelain', finish: 'Silk', size: [60, 60], color: 'White', use: ['floor', 'wall'],
-    tex: { t: 0, c: ['#f2f2f1', '#e6e6e5', '#5f6064', '#9a9ca1'], p: [1.5, 2.4, 0, 0.9], q: [0.2, 0.4, 0.024, 0.85] } },
-  { id: 'crema-marfil', name: 'Crema Marfil', look: 'marble', material: 'Porcelain', finish: 'Polished', size: [60, 120], color: 'Beige', use: ['floor', 'wall'],
-    tex: { t: 0, c: ['#e7d8bd', '#dccaaa', '#bfa580', '#f1e7d4'], p: [1.6, 3.0, 0, 1.0], q: [1.2, 0.8, 0.02, 0.55] } },
-  { id: 'botticino-ivory', name: 'Botticino Ivory', look: 'marble', material: 'Porcelain', finish: 'Matt', size: [60, 60], color: 'Ivory', use: ['floor', 'wall'],
-    tex: { t: 0, c: ['#ece3d0', '#e1d5bb', '#b9a688', '#f3ecde'], p: [1.8, 3.4, 0, 1.0], q: [0.4, 0.9, 0.018, 0.45] } },
-  { id: 'nero-marquina', name: 'Nero Marquina', look: 'marble', material: 'Porcelain', finish: 'Polished', size: [60, 120], color: 'Grey', use: ['floor', 'wall'],
-    tex: { t: 0, c: ['#1b1c1f', '#242528', '#e8e6e1', '#57565a'], p: [1.2, 2.2, 0, 0.9], q: [0.7, 0.4, 0.016, 0.95] } },
-  { id: 'emperador-brown', name: 'Emperador Brown', look: 'marble', material: 'Porcelain', finish: 'Lappato', size: [60, 120], color: 'Brown', use: ['floor', 'wall'],
-    tex: { t: 0, c: ['#5a3f2e', '#6c4e39', '#d9c4a6', '#8a6a4e'], p: [1.7, 3.2, 0, 1.0], q: [0.5, 0.6, 0.026, 0.8] } },
-  { id: 'travertino-classic', name: 'Travertino Classic', look: 'stone', material: 'Porcelain', finish: 'Matt', size: [60, 120], color: 'Beige', use: ['floor', 'wall'], out: true,
-    tex: { t: 1, c: ['#d9c7a8', '#c8b08a', '#a08766', '#e6d8bf'], p: [1, 0.9, 1.2, 0.8], q: [0, 0, 0, 0] } },
-  { id: 'limestone-sand', name: 'Limestone Sand', look: 'stone', material: 'Porcelain', finish: 'Matt', size: [60, 60], color: 'Beige', use: ['floor', 'wall'], out: true,
-    tex: { t: 9, c: ['#dccfb8', '#c9b799', '#efe6d6', '#b6a283'], p: [0.6, 1, 2.5, 0], q: [0, 0, 0, 0] } },
-  { id: 'brushed-stone-taupe', name: 'Brushed Stone Taupe', look: 'stone', material: 'Porcelain', finish: 'Matt', size: [60, 120], color: 'Brown', use: ['floor', 'wall'], out: true,
-    tex: { t: 5, c: ['#a59584', '#8d7d6c', '#bdb0a1', '#7a6b5b'], p: [5, 0.6, 3, 0.9], q: [0, 0, 0, 0] } },
-  { id: 'slate-graphite', name: 'Slate Graphite', look: 'stone', material: 'Porcelain', finish: 'Matt', size: [60, 60], color: 'Grey', use: ['floor', 'wall'], out: true,
-    tex: { t: 5, c: ['#4b4d50', '#3a3b3e', '#5f6164', '#2e2f31'], p: [3, 1.4, 6, 0], q: [0, 0, 0, 0] } },
-  { id: 'urban-concrete', name: 'Urban Concrete Grey', look: 'concrete', material: 'Concrete', finish: 'Matt', size: [120, 120], color: 'Grey', use: ['floor', 'wall'],
-    tex: { t: 2, c: ['#9c9a96', '#8a8884', '#b3b1ac', '#000'], p: [3.5, 0.9, 0.7, 1], q: [0, 0, 0, 0] } },
-  { id: 'cement-pearl', name: 'Cement Pearl', look: 'concrete', material: 'Porcelain', finish: 'Matt', size: [60, 120], color: 'Grey', use: ['floor', 'wall'],
-    tex: { t: 2, c: ['#cfccc6', '#c1bdb6', '#dcd9d3', '#000'], p: [2.5, 0.7, 0.4, 0.7], q: [0, 0, 0, 0] } },
-  { id: 'clay-terra', name: 'Clay Terra', look: 'concrete', material: 'Ceramic', finish: 'Matt', size: [30, 60], color: 'Brown', use: ['floor', 'wall'],
-    tex: { t: 6, c: ['#b77b5a', '#a96d4d', '#c48d6c', '#000'], p: [0.9, 6, 0.5, 0], q: [0, 0, 0, 0] } },
-  { id: 'oak-natural', name: 'Oak Natural Plank', look: 'wood', material: 'Porcelain', finish: 'Matt', size: [40, 120], color: 'Beige', use: ['floor'], grout: 0.15, groutColor: '#8c7356',
-    tex: { t: 3, c: ['#caa67d', '#ad8559', '#7f5a39', '#000'], p: [14, 0.8, 0.5, 0], q: [0, 0, 0, 0] } },
-  { id: 'walnut-plank', name: 'Walnut Plank', look: 'wood', material: 'Porcelain', finish: 'Matt', size: [30, 90], color: 'Brown', use: ['floor'], grout: 0.15, groutColor: '#4a3426',
-    tex: { t: 3, c: ['#8b6547', '#684832', '#3f2a1d', '#000'], p: [16, 1.0, 0.6, 0], q: [0, 0, 0, 0] } },
-  { id: 'ash-grey-plank', name: 'Ash Grey Plank', look: 'wood', material: 'Porcelain', finish: 'Matt', size: [30, 90], color: 'Grey', use: ['floor'], grout: 0.15, groutColor: '#7b7670',
-    tex: { t: 3, c: ['#bab3a9', '#a0988d', '#7b7369', '#000'], p: [15, 0.7, 0.45, 0], q: [0, 0, 0, 0] } },
-  { id: 'gloss-white-wall', name: 'Gloss White', look: 'plain', material: 'Ceramic', finish: 'Glossy', size: [30, 60], color: 'White', use: ['wall'], groutColor: '#e9e8e4',
-    tex: { t: 6, c: ['#f4f4f2', '#ecebe8', '#fff', '#000'], p: [0.25, 3, 0.1, 0], q: [0, 0, 0, 0] } },
-  { id: 'ivory-satin-wall', name: 'Ivory Satin', look: 'plain', material: 'Ceramic', finish: 'Silk', size: [30, 90], color: 'Ivory', use: ['wall'], groutColor: '#e4dccb',
-    tex: { t: 6, c: ['#eee6d4', '#e6dcc7', '#f4eee2', '#000'], p: [0.35, 3, 0.15, 0], q: [0, 0, 0, 0] } },
-  { id: 'matt-white-20', name: 'Matt White Square', look: 'plain', material: 'Ceramic', finish: 'Matt', size: [20, 20], color: 'White', use: ['floor', 'wall'], groutColor: '#cfccc6',
-    tex: { t: 6, c: ['#efeeeb', '#e6e4e0', '#f6f5f2', '#000'], p: [0.3, 2, 0.2, 0], q: [0, 0, 0, 0] } },
-  { id: 'fluted-ivory', name: 'Fluted Ivory 3D', look: 'plain', material: 'Porcelain', finish: 'Matt', size: [40, 120], color: 'Ivory', use: ['wall'], portrait: true, groutColor: '#d8cfbd', grout: 0.15,
-    tex: { t: 8, c: ['#e9e0cd', '#ddd2bb', '#f2ebdd', '#000'], p: [80, 1, 0, 0], q: [0, 0, 0, 0] } },
-  { id: 'carrara-hex', name: 'Carrara Hex Mosaic', look: 'mosaic', material: 'Mosaics', finish: 'Polished', size: [30, 30], color: 'White', use: ['floor', 'wall'], cont: true, grout: 0,
-    tex: { t: 7, c: ['#efeeeb', '#d9d8d5', '#a9a8a6', '#b9b6b0'], p: [48, 0.07, 0, 0], q: [0, 0, 0, 0] } },
-  { id: 'terrazzo-grigio', name: 'Terrazzo Grigio', look: 'terrazzo', material: 'Porcelain', finish: 'Lappato', size: [60, 60], color: 'Grey', use: ['floor', 'wall'],
-    tex: { t: 4, c: ['#cfccc7', '#6f6e6c', '#efeeea', '#a79f94'], p: [70, 0.75, 0.9, 1], q: [0, 0, 0, 0] } },
-  { id: 'quartz-pure-white', name: 'Quartz Pure White', look: 'slab', material: 'Quartz', finish: 'Polished', size: [154, 328], color: 'White', use: ['wall'], slab: 420,
-    tex: { t: 9, c: ['#f3f3f1', '#e2e2df', '#ffffff', '#cfcfcc'], p: [0.25, 0.6, 1.5, 0], q: [0, 0, 0, 0] } },
-  { id: 'paver-sand-20mm', name: 'Outdoor Paver Sand 20mm', look: 'stone', material: 'Porcelain', finish: 'Matt', size: [60, 60], color: 'Beige', use: ['floor'], out: true, groutColor: '#a99b86', grout: 0.5,
-    tex: { t: 9, c: ['#cbb995', '#b8a47e', '#ded0b4', '#8e7c60'], p: [1.0, 1.4, 4, 0], q: [0, 0, 0, 0] } }
+  // ---- as listed in Nabina's visualizer (SKU + price per m²)
+  { id: 'mar280', brand: 'Marazzi', name: 'Marazzi 3D Wall Teal', sku: 'MAR280', price: 164.98, country: 'Italy', material: 'Ceramic', finish: 'Glossy', size: [30, 60], sizeKnown: false, color: 'Green', use: ['wall'], look: 'decor', url: NB.tiles,
+    tex: { t: 5, c: ['#2f6f73', '#245b5f', '#4a8f91', '#1b4447'], p: [3, 1.4, 6, 0] } },
+  { id: 'bruae543', brand: 'RAK Ceramics', name: 'RAK BRUAE543', sku: 'BRUAE543', price: 50.01, country: 'UAE', material: 'Porcelain', finish: 'Matt', size: [60, 60], sizeKnown: false, color: 'Beige', use: ['floor', 'wall'], url: NB.tiles,
+    tex: { t: 9, c: ['#d8ccb6', '#cbbda4', '#e6ddcc', '#b3a58b'], p: [0.5, 1, 2.5, 0] } },
+  { id: 'rocf1q0b54011', brand: 'Roca Tiles', name: 'Roca ROCF1Q0B54011', sku: 'ROCF1Q0B54011', price: 166.0, country: 'Spain', material: 'Porcelain', finish: 'Matt', size: [60, 120], sizeKnown: false, color: 'Grey', use: ['floor', 'wall'], url: NB.tiles,
+    tex: { t: 2, c: ['#9c9a96', '#8a8884', '#b3b1ac', '#000'], p: [3.5, 0.9, 0.7, 1] } },
+  { id: 'bcwl710', brand: 'Saloni', name: 'Saloni BCWL710', sku: 'BCWL710', price: 251.0, country: 'Spain', material: 'Ceramic', finish: 'Glossy', size: [30, 90], sizeKnown: false, color: 'White', use: ['wall'], url: NB.tiles,
+    tex: MARBLE(['#f3f2ef', '#e8e7e3', '#8d8e92', '#b8b9bc'], [1.5, 2.4, 0, 0.9], [0.2, 0.4, 0.02, 0.7]) },
+  { id: 'por007', brand: 'Porcelanosa', name: 'Vendome', collection: 'Vendome', sku: 'POR007', price: 411.0, country: 'Spain', material: 'Porcelain', finish: 'Polished', size: [120, 270], sizeKnown: true, color: 'Ivory', use: ['floor', 'wall', 'counter'], slab: 400, url: NB.slab,
+    tex: MARBLE(['#efe7da', '#e6dccb', '#a89478', '#c9b393'], [1.4, 2.2, 0, 0.8], [0.7, 0.5, 0.026, 0.8]) },
+  // ---- quartz worktops (Compac, Spain)
+  { id: 'compac-unique-calacatta', brand: 'Compac', name: 'Unique Calacatta', collection: 'Unique', country: 'Spain', material: 'Quartz', finish: 'Polished', size: [154, 328], sizeKnown: false, color: 'White', use: ['counter', 'wall'], slab: 480, url: NB.slab,
+    tex: MARBLE(['#f5f4f1', '#eceae5', '#6f6c69', '#a39a8c'], [1.1, 1.6, 0, 0.6], [0.6, 0.35, 0.032, 0.9]) },
+  { id: 'compac-absolute-blanc', brand: 'Compac', name: 'Absolute Blanc', collection: 'Absolute', country: 'Spain', material: 'Quartz', finish: 'Polished', size: [154, 328], sizeKnown: false, color: 'White', use: ['counter', 'wall'], slab: 480, url: NB.slab,
+    tex: { t: 9, c: ['#f4f4f2', '#ecebe8', '#fbfbfa', '#dcdad6'], p: [0.25, 1, 1.5, 0] } },
+  { id: 'compac-absolute-noir', brand: 'Compac', name: 'Absolute Noir', collection: 'Absolute', country: 'Spain', material: 'Quartz', finish: 'Polished', size: [154, 328], sizeKnown: false, color: 'Black', use: ['counter', 'wall'], slab: 480, url: NB.slab,
+    tex: { t: 9, c: ['#1e1f21', '#18191b', '#2b2c2f', '#3a3b3e'], p: [0.3, 1, 1.5, 0] } },
+  // ---- Marazzi ranges
+  { id: 'marazzi-gml-calacatta', brand: 'Marazzi', name: 'Grande Marble Look Calacatta', collection: 'Grande Marble Look', country: 'Italy', material: 'Porcelain', finish: 'Polished', size: [120, 240], sizeKnown: true, color: 'White', use: ['floor', 'wall', 'counter'], slab: 380, url: NB.slab,
+    tex: MARBLE(['#f4f2ee', '#ebe8e2', '#6f6b67', '#b59c74'], [1.1, 1.6, 0, 0.6], [0.6, 0.35, 0.03, 0.9]) },
+  { id: 'marazzi-gml-statuario', brand: 'Marazzi', name: 'Grande Marble Look Statuario', collection: 'Grande Marble Look', country: 'Italy', material: 'Porcelain', finish: 'Polished', size: [120, 240], sizeKnown: true, color: 'White', use: ['floor', 'wall', 'counter'], slab: 380, url: NB.slab,
+    tex: MARBLE(['#f2f2f1', '#e6e6e5', '#5f6064', '#9a9ca1'], [1.5, 2.4, 0, 0.9], [0.2, 0.4, 0.024, 0.85]) },
+  { id: 'marazzi-treverk-oak', brand: 'Marazzi', name: 'Treverk Oak', collection: 'Treverk', country: 'Italy', material: 'Porcelain', finish: 'Matt', size: [20, 120], sizeKnown: false, color: 'Beige', use: ['floor'], look: 'parquet', pat: 2, grout: 0.1, groutColor: '#8c7356', url: NB.tiles,
+    tex: { t: 3, c: ['#c9a77f', '#ab8659', '#7f5b3a', '#000'], p: [14, 0.8, 0.5, 0] } },
+  // ---- Nabina range, by material (sizes and finishes from Nabina's filters)
+  { id: 'nb-concrete-grey', brand: 'Nabina range', name: 'Concrete Grey', collection: 'Concrete', country: '', material: 'Concrete-look porcelain', finish: 'Matt', size: [60, 120], sizeKnown: true, color: 'Grey', use: ['floor', 'wall'], url: NB.tiles,
+    tex: { t: 2, c: ['#a3a19d', '#918f8b', '#b9b7b2', '#000'], p: [3.0, 0.8, 0.6, 1] } },
+  { id: 'nb-travertine', brand: 'Nabina range', name: 'Travertine Beige', collection: 'Stone', country: '', material: 'Porcelain', finish: 'Matt', size: [60, 120], sizeKnown: true, color: 'Beige', use: ['floor', 'wall'], url: NB.tiles,
+    tex: { t: 1, c: ['#d9c7a8', '#c8b08a', '#a08766', '#e6d8bf'], p: [1, 0.9, 1.2, 0.8] } },
+  { id: 'nb-marble-brown', brand: 'Nabina range', name: 'Emperador Brown', collection: 'Marble', country: '', material: 'Porcelain', finish: 'Polished', size: [120, 120], sizeKnown: true, color: 'Brown', use: ['floor', 'wall'], url: NB.tiles,
+    tex: MARBLE(['#5a3f2e', '#6c4e39', '#d9c4a6', '#8a6a4e'], [1.7, 2.6, 0, 1.0], [0.5, 0.6, 0.026, 0.8]) },
+  { id: 'nb-terrazzo', brand: 'Nabina range', name: 'Terrazzo Grey', collection: 'Terrazzo', country: '', material: 'Porcelain', finish: 'Lappato', size: [60, 60], sizeKnown: true, color: 'Grey', use: ['floor', 'wall'], url: NB.tiles,
+    tex: { t: 4, c: ['#cfccc7', '#6f6e6c', '#efeeea', '#a79f94'], p: [70, 0.75, 0.9, 1] } },
+  { id: 'nb-ivory-silk', brand: 'Nabina range', name: 'Ivory Silk', collection: 'Marble', country: '', material: 'Ceramic', finish: 'Silk', size: [40, 80], sizeKnown: true, color: 'Ivory', use: ['wall'], url: NB.tiles,
+    tex: MARBLE(['#ece3d0', '#e1d5bb', '#b9a688', '#f3ecde'], [1.8, 3.4, 0, 1.0], [0.4, 0.9, 0.018, 0.45]) },
+  { id: 'nb-white-gloss-20', brand: 'Nabina range', name: 'White Gloss Square', collection: 'Ceramic', country: '', material: 'Ceramic', finish: 'Glossy', size: [20, 20], sizeKnown: true, color: 'White', use: ['wall', 'floor'], groutColor: '#cfccc6', url: NB.tiles,
+    tex: { t: 6, c: ['#efeeeb', '#e6e4e0', '#f6f5f2', '#000'], p: [0.3, 2, 0.2, 0] } },
+  { id: 'nb-hex-mosaic', brand: 'Nabina range', name: 'Carrara Hex Mosaic', collection: 'Mosaics', country: '', material: 'Mosaic', finish: 'Polished', size: [30, 30], sizeKnown: true, color: 'White', use: ['floor', 'wall'], cont: true, grout: 0, look: 'decor', url: NB.tiles,
+    tex: { t: 7, c: ['#efeeeb', '#d9d8d5', '#a9a8a6', '#b9b6b0'], p: [48, 0.07, 0, 0] } },
+  { id: 'nb-fluted-ivory', brand: 'Nabina range', name: 'Fluted Ivory', collection: 'Decor', country: '', material: 'Porcelain', finish: 'Matt', size: [40, 120], sizeKnown: true, color: 'Ivory', use: ['wall'], portrait: true, groutColor: '#d8cfbd', grout: 0.15, look: 'decor', url: NB.tiles,
+    tex: { t: 8, c: ['#e9e0cd', '#ddd2bb', '#f2ebdd', '#000'], p: [80, 1, 0, 0] } },
+  { id: 'nb-sage-glaze', brand: 'Nabina range', name: 'Sage Glaze', collection: 'Decor', country: '', material: 'Ceramic', finish: 'Glossy', size: [30, 30], sizeKnown: true, color: 'Green', use: ['wall'], groutColor: '#d9ddd3', grout: 0.15, look: 'decor', url: NB.tiles,
+    tex: { t: 6, c: ['#a9b5a2', '#93a28c', '#c3ccbc', '#000'], p: [0.9, 9, 0.2, 0] } },
+  { id: 'nb-outdoor-slate', brand: 'Nabina range', name: 'Outdoor Slate', collection: 'Outdoor', country: '', material: 'Porcelain', finish: 'Matt', size: [60, 60], sizeKnown: true, color: 'Grey', use: ['floor'], out: true, grout: 0.4, groutColor: '#5c5c5c', url: NB.tiles,
+    tex: { t: 5, c: ['#4b4d50', '#3a3b3e', '#5f6164', '#2e2f31'], p: [3, 1.4, 6, 0] } },
+  { id: 'nb-slab-nero', brand: 'Nabina range', name: 'Nero Marquina Slab', collection: 'Slab', country: '', material: 'Porcelain slab', finish: 'Polished', size: [154, 328], sizeKnown: true, color: 'Black', use: ['floor', 'wall', 'counter'], slab: 480, url: NB.slab,
+    tex: MARBLE(['#1b1c1f', '#242528', '#e8e6e1', '#57565a'], [1.2, 1.8, 0, 0.9], [0.7, 0.4, 0.016, 0.95]) },
+  { id: 'nb-slab-calacatta-gold', brand: 'Nabina range', name: 'Calacatta Gold Slab', collection: 'Slab', country: '', material: 'Porcelain slab', finish: 'Lappato', size: [154, 328], sizeKnown: true, color: 'White', use: ['floor', 'wall', 'counter'], slab: 480, url: NB.slab,
+    tex: MARBLE(['#f5f2eb', '#ede7dc', '#857868', '#c29f62'], [1.3, 1.3, 0, 0.5], [0.9, 0.35, 0.036, 0.9]) }
 ];
 PRODUCTS.forEach((p) => {
+  p.look = p.look || 'tile';
   p.slab = p.slab || Math.max(240, Math.ceil(Math.max(...p.size) * 1.6));
-  p.gloss = { Polished: 0.85, Glossy: 0.8, Lappato: 0.5, Silk: 0.3, Satin: 0.3, Matt: 0.05 }[p.finish] ?? 0.1;
-  p.url = p.look === 'slab' ? CAT_URL.slab : CAT_URL.tiles;
+  p.gloss = { Polished: 0.85, Glossy: 0.8, Lappato: 0.5, Honed: 0.22, Silk: 0.3, Satin: 0.3, Oiled: 0.08, Matt: 0.05 }[p.finish] ?? 0.1;
   p.sizeLabel = p.size[0] + '×' + p.size[1] + ' cm';
+  p.priceLabel = p.price != null ? 'QAR ' + p.price.toFixed(2) + ' / m²' : 'Price on request';
 });
-const SIZES = [...new Set(PRODUCTS.map((p) => p.size[0] + '×' + p.size[1]))].sort((a, b) => { const v = (s) => s.split('×').reduce((x, y) => x * +y, 1); return v(a) - v(b); });
 const FINISHES = [...new Set(PRODUCTS.map((p) => p.finish))];
+const MATERIALS = [...new Set(PRODUCTS.map((p) => p.material))];
+const BRANDS = [...new Set(PRODUCTS.map((p) => p.brand))];
 const byId = (id) => PRODUCTS.find((p) => p.id === id);
 /* ============================================================ WebGL renderer */
 const GLSL_NOISE = `
@@ -288,11 +290,43 @@ vec3 speckle(vec2 u){
     if(hh<p.x*.5){ float d=length(f-h22(i+uSeed+float(L))); if(d<.16+.15*h12(i+2.)) col=mix(col,hh<p.x*.25?c2:c3,.8); } }
   return col*(.97+.05*gn(u*900.));
 }
+/* seamless noise for wallpapers: lattice wraps every P cells */
+float hp(vec2 i,vec2 P){ return h12(mod(i,P)+uSeed); }
+float vnp(vec2 x,vec2 P){ vec2 i=floor(x),f=fract(x); vec2 u=f*f*(3.-2.*f);
+  return mix(mix(hp(i,P),hp(i+vec2(1,0),P),u.x),mix(hp(i+vec2(0,1),P),hp(i+vec2(1,1),P),u.x),u.y); }
+float fbmp(vec2 x,vec2 P,int oc){ float s=0.,a=.5,n=0.; for(int i=0;i<6;i++){ if(i>=oc)break; s+=a*vnp(x,P); n+=a; x*=2.; P*=2.; a*=.5; } return s/n; }
+float sdBox(vec2 p,vec2 b){ vec2 d=abs(p)-b; return length(max(d,0.))+min(max(d.x,d.y),0.); }
+vec3 wallpaper(vec2 u){
+  int m=int(p.x+.5);
+  float paper=.975+.035*vnp(u*vec2(160.,160.),vec2(160.));
+  if(m==0){ // linen / grasscloth: fine horizontal fibres
+    float fib=vnp(vec2(u.x*8.,u.y*360.),vec2(8.,360.)), fib2=vnp(vec2(u.x*50.,u.y*900.),vec2(50.,900.)), cl=fbmp(u*4.,vec2(4.),4);
+    vec3 col=mix(c0,c1,smoothstep(.3,.7,cl)*.6*p.z);
+    col=mix(col,c2,smoothstep(.55,.9,fib)*.5*p.z);
+    return col*(.92+.12*fib2);
+  }
+  if(m==1){ // limewash: soft cloudy brushwork
+    float a=fbmp(u*5.,vec2(5.),6), b=fbmp(u*13.,vec2(13.),5);
+    vec3 col=mix(c0,c1,smoothstep(.32,.72,a)*p.z);
+    return mix(col,c2,smoothstep(.55,.8,b)*.35*p.z)*paper;
+  }
+  if(m==2){ // pinstripe
+    float s=fract(u.x*p.y), line=smoothstep(.0,.015,s)*(1.-smoothstep(.045,.06,s));
+    return mix(c0,c1,line*p.z)*paper;
+  }
+  // arches motif
+  vec2 g=u*vec2(p.y,p.y), f=fract(g)-.5; f.y=-f.y;
+  float d=min(sdBox(f-vec2(0.,-.1),vec2(.2,.3)),length(f-vec2(0.,.2))-.2);
+  float line=1.-smoothstep(.012,.022,abs(d));
+  float fill=1.-smoothstep(-.01,.0,d);
+  vec3 col=mix(c0,c2,fill*.25);
+  return mix(col,c1,line*p.z)*paper;
+}
 void main(){
   vec2 u=uReg.xy+vUv*uReg.zw; vec3 c;
   if(uT==0) c=marble(u); else if(uT==1) c=travertine(u); else if(uT==2) c=concrete(u); else if(uT==3) c=wood(u);
   else if(uT==4) c=terrazzo(u); else if(uT==5) c=relief(u); else if(uT==6) c=glaze(u); else if(uT==7) c=hexm(u);
-  else if(uT==8) c=fluted(u); else c=speckle(u);
+  else if(uT==8) c=fluted(u); else if(uT==10) c=wallpaper(u); else c=speckle(u);
   o=vec4(clamp(c,0.,1.),1.);
 }`;
 
@@ -300,7 +334,7 @@ const FS_TILE = `#version 300 es
 precision highp float; in vec2 vUv; out vec4 o;
 uniform sampler2D uPhoto,uMask,uShade,uTex,uTop;
 uniform vec2 uWork,uTile,uOrig; uniform mat3 uG;
-uniform float uSlab,uGrout,uAng,uGloss,uLight,uSplit,uHor,uRefl,uVar,uImg,uCont,uFloor,uFlip;
+uniform float uSlab,uGrout,uAng,uGloss,uLight,uSplit,uHor,uRefl,uVar,uImg,uCont,uFloor,uFlip,uDepth,uBright;
 uniform vec3 uGroutCol; uniform int uPat;
 ${GLSL_NOISE}
 void main(){
@@ -340,8 +374,8 @@ void main(){
   float e=min(min(loc.x,sz.x-loc.x),min(loc.y,sz.y-loc.y));
   float fw=max(.5*(length(dPx)+length(dPy)),1e-4), gh=uGrout*.5;
   float gm=uGrout>.01?1.-smoothstep(gh-fw*.6,gh+fw*.6,e):0.;
-  float bev=uCont>.5?1.:mix(.8,1.,smoothstep(gh,gh+max(.25,fw*1.2),e));
-  vec3 gcol=pow(uGroutCol,vec3(2.2));
+  float bev=uCont>.5?1.:mix(1.-.4*uDepth,1.,smoothstep(gh,gh+max(.25,fw*1.2)*(.4+uDepth*1.2),e));
+  vec3 gcol=pow(uGroutCol,vec3(2.2))*(1.-.5*uDepth);
   vec3 s=mix(alb*bev,gcol,gm);
   float tiny=uCont>.5?0.:smoothstep(.06,.3,fw/min(sz.x,sz.y));
   s=mix(s,mix(alb,gcol,clamp(uGrout*(1./sz.x+1./sz.y),0.,.5)),tiny);
@@ -358,6 +392,7 @@ void main(){
       lit=lit*(1.-k*.6)+rc*k;
     }
   }
+  lit*=uBright;
   float lum=dot(sh,vec3(.299,.587,.114));
   lit+=vec3(max(lum-1.15,0.))*uGloss*.6;
   o=vec4(pow(max(lit,0.),vec3(1./2.2))*a,a);
@@ -493,7 +528,7 @@ const GL = {
       const sx = (portrait ? th : tw) * k, sy = (portrait ? tw : th) * k;
       for (let y = sy * 0.55, r = 0; y < px; y += sy, r++) { ctx.moveTo(0, y); ctx.lineTo(px, y); }
       for (let r = -1; r * sy < px; r++) {
-        const off = prod.look === 'wood' ? (r % 2 ? sx * 0.5 : 0) : 0;
+        const off = prod.look === 'parquet' ? (r % 2 ? sx * 0.5 : 0) : 0;
         for (let x = sx * 0.4 + off - sx; x < px; x += sx) { const y0 = sy * 0.55 + r * sy; ctx.moveTo(x, Math.max(0, y0)); ctx.lineTo(x, Math.min(px, y0 + sy)); }
       }
       ctx.stroke();
@@ -666,6 +701,7 @@ function camRotatePitch(cam, d) {
 const floorDir = (cam, u, v) => { const c = Math.cos(cam.theta), s = Math.sin(cam.theta); return [c * u - s * v, 0, s * u + c * v]; };
 function planeH(cam, d1, d2, o) { return M3.norm(M3.mul(cam.KM, M3.cols(d1, d2, o))); }
 function floorH(cam) { return planeH(cam, floorDir(cam, 1, 0), floorDir(cam, 0, 1), [0, cam.hc, 0]); }
+function counterH(cam, height = 0.9) { return planeH(cam, floorDir(cam, 1, 0), floorDir(cam, 0, 1), [0, cam.hc - Math.min(height, cam.hc - 0.15), 0]); }
 function ceilH(cam, height = 2.7) { return planeH(cam, floorDir(cam, 1, 0), floorDir(cam, 0, 1), [0, cam.hc - height, 0]); }
 function horizonLine(cam) { const KinvT = M3.T(M3.inv(cam.K)); return M3.vec(KinvT, M3.vec(cam.M, [0, 1, 0])); }
 
@@ -917,6 +953,59 @@ function maskStats(m) {
   return { area, frac: area / (W.w * W.h), cx: area ? sx / area / W.w : 0, cy: area ? sy / area / W.h : 0, minX, maxX, minY, maxY, wfrac: area ? (maxX - minX) / W.w : 0, bottom: bottom / (W.w * bh), top: minY / W.h };
 }
 function iou(a, b) { let i = 0, u = 0; for (let k = 0; k < a.length; k += 2) { const x = a[k] > 127, y = b[k] > 127; if (x && y) i++; if (x || y) u++; } return u ? i / u : 0; }
+
+/* ---------- no-AI fallback: grow a region of similar colour from a tap ---------- */
+function regionGrow(sx, sy, kind) {
+  const w = W.w, h = W.h, n = w * h, d = W.img.data;
+  const ch = [0, 1, 2].map((c) => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = d[i * 4 + c] / 255; return blur(a, w, h, 2, 2); });
+  const g = blur(W.gray, w, h, 1, 1), grad = new Float32Array(n);
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x; grad[i] = Math.abs(g[i + 1] - g[i - 1]) + Math.abs(g[i + w] - g[i - w]); }
+  const seed = Math.floor(clamp(sy, 0, h - 1)) * w + Math.floor(clamp(sx, 0, w - 1));
+  let mr = 0, mg = 0, mb = 0, c = 0;
+  for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = clamp(Math.floor(sx) + dx, 0, w - 1), y = clamp(Math.floor(sy) + dy, 0, h - 1), i = y * w + x; mr += ch[0][i]; mg += ch[1][i]; mb += ch[2][i]; c++; }
+  mr /= c; mg /= c; mb /= c;
+  const hl = W.cam ? horizonLine(W.cam) : null, hn = hl ? Math.hypot(hl[0], hl[1]) : 1;
+  const m = new Uint8Array(n), q = [seed]; m[seed] = 1; let cnt = 1;
+  const T = 0.11, GT = 0.12;
+  for (let k = 0; k < q.length; k++) {
+    const i = q[k], x = i % w, y = (i / w) | 0;
+    for (const j of [i - 1, i + 1, i - w, i + w]) {
+      if (j < 0 || j >= n || m[j]) continue; const jx = j % w; if (Math.abs(jx - x) > 1) continue;
+      if (grad[j] > GT) continue;
+      const dc = Math.hypot(ch[0][j] - mr, ch[1][j] - mg, ch[2][j] - mb) / 1.732; if (dc > T) continue;
+      if (kind === 'floor' && hl && (hl[0] * jx + hl[1] * ((j / w) | 0) + hl[2]) / hn < 2) continue;
+      m[j] = 1; q.push(j); cnt++;
+    }
+  }
+  if (cnt < n * 0.006) return null;
+  let f = new Float32Array(n); for (let i = 0; i < n; i++) f[i] = m[i];
+  f = blur(f, w, h, 4, 2);
+  const p = new Float32Array(n); for (let i = 0; i < n; i++) p[i] = f[i] > 0.45 ? 1 : 0;
+  const r = guidedFilter(W.gray, p, w, h, 4, 0.0012), out = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const vv = clamp((r[i] - 0.5) * 1.9 + 0.5, 0, 1); out[i] = vv < 0.03 ? 0 : Math.round(vv * 255); }
+  return out;
+}
+/* A plane fit is usable when the whole surface sits in front of the camera. */
+function planeOK(H, mask) {
+  const G = H && M3.inv(H); if (!G || !H.every(Number.isFinite)) return false;
+  let pos = 0, tot = 0;
+  for (let i = 0; i < mask.length; i += 53) if (mask[i] > 127) { tot++; const x = i % W.w, y = (i / W.w) | 0; if (G[6] * x + G[7] * y + G[8] > 0) pos++; }
+  return tot > 0 && pos / tot > 0.97;
+}
+/* Fallback wall: facing the camera, standing where its lowest point meets the floor. */
+function wallFacing(mask, cam) {
+  const Gf = M3.inv(floorH(cam)), hl = horizonLine(cam), hn = Math.hypot(hl[0], hl[1]);
+  let P0 = null;
+  for (let y = W.h - 1; y >= 0 && !P0; y -= 2) for (let x = Math.floor(W.w * 0.15); x < W.w * 0.85; x += 4) {
+    if (mask[y * W.w + x] < 128) continue;
+    if ((hl[0] * x + hl[1] * y + hl[2]) / hn > 4) { const p = M3.ap(Gf, x, y); if (p[2] > 0 && Math.hypot(p[0], p[1]) < 12) P0 = [p[0], p[1]]; }
+    break;
+  }
+  if (!P0) P0 = [0, 3.5];
+  const xw = M3.vec(M3.T(cam.M), [1, 0, 0]); let d3 = V3.norm([xw[0], 0, xw[2]]);
+  const o3 = [floorDir(cam, P0[0], P0[1])[0], cam.hc, floorDir(cam, P0[0], P0[1])[2]];
+  return planeH(cam, d3, [0, -1, 0], o3);
+}
 /* ============================================================ SAM client */
 const SAM = {
   worker: null, ready: false, failed: false, loading: null, seq: 0, pending: new Map(),
@@ -935,6 +1024,11 @@ const SAM = {
     this.loading = this.call({ type: 'init' }).then(() => { this.ready = true; }).catch((e) => { this.failed = true; throw e; });
     this.loading.catch(() => {});
     return this.loading;
+  },
+  reset() {
+    try { this.worker && this.worker.terminate(); } catch (e) { /* already gone */ }
+    for (const p of this.pending.values()) p.rej(new Error('reset')); this.pending.clear();
+    this.worker = null; this.ready = false; this.failed = false; this.loading = null; this.encoded = false; this.prog = {};
   },
   pct() { let l = 0, t = 0; for (const k in this.prog) { l += this.prog[k][0]; t += this.prog[k][1]; } return { loaded: l, total: t, p: t ? l / t : 0 }; },
   call(msg, tr) { const id = ++this.seq; msg.id = id; return new Promise((res, rej) => { this.pending.set(id, { res, rej }); this.worker.postMessage(msg, tr || []); }); },
@@ -1031,40 +1125,255 @@ async function detectFloor(onStep) {
   }
   return logitsToMask(logits, true);
 }
+
+/* Auto walls and countertops, once the floor is known.
+   Walls: big regions that straddle the horizon (a ceiling sits wholly above
+   it, furniture mostly below). Countertops: wide flat bands below the
+   horizon with something other than floor directly beneath them (that is
+   what keeps rugs and low tables out). */
+async function detectSurfaces(floorMask, onStep) {
+  const hl = horizonLine(W.cam), hn = Math.hypot(hl[0], hl[1]) || 1;
+  const yH = (x) => (Math.abs(hl[1]) > 1e-9 ? -(hl[0] * x + hl[2]) / hl[1] : W.h * 0.45);
+  const n = W.w * W.h, taken = new Uint8Array(n);
+  if (floorMask) for (let i = 0; i < n; i++) if (floorMask[i] > 127) taken[i] = 255;
+  const floorTop = new Int32Array(W.w).fill(-1);
+  if (floorMask) for (let x = 0; x < W.w; x++) for (let y = 0; y < W.h; y++) if (floorMask[y * W.w + x] > 127) { floorTop[x] = y; break; }
+  const side = (m) => { // share of mask pixels above / below the horizon
+    let a = 0, b = 0;
+    for (let i = 0; i < n; i += 7) if (m[i] > 127) { const x = i % W.w, y = (i / W.w) | 0; ((hl[0] * x + hl[1] * y + hl[2]) / hn < 0) ? a++ : b++; }
+    const t = a + b || 1; return { above: a / t, below: b / t };
+  };
+  const walls = [], counters = [];
+  const wallProbes = [], ctrProbes = [];
+  for (const py of [0.14, 0.3, 0.46]) for (const px of [0.06, 0.22, 0.38, 0.62, 0.78, 0.94]) wallProbes.push([px * W.w, py * W.h]);
+  for (const px of [0.1, 0.26, 0.42, 0.58, 0.74, 0.9]) for (const dy of [0.04, 0.12]) {
+    const x = px * W.w, y = yH(x) + dy * W.h; if (y > 0 && y < W.h * 0.95) ctrProbes.push([x, y]);
+  }
+  const total = wallProbes.length + ctrProbes.length; let done = 0;
+  const tick = () => onStep && onStep(++done / total);
+  for (const [x, y] of wallProbes) {
+    const i = (Math.floor(y) * W.w + Math.floor(x));
+    if (taken[i] || (W.cam && (hl[0] * x + hl[1] * y + hl[2]) / hn > W.h * 0.25)) { tick(); continue; }
+    let r; try { r = await SAM.decode([[x, y, 1]]); } catch (e) { tick(); continue; }
+    let best = null;
+    for (const k of [3, 2, 1, 0]) {
+      if (r.stab[k] < 0.75 || r.area[k] < 0.02) continue;
+      const lg = k === r.pick ? r.mask : upLow(r.low, k), m = binMask(lg), st = maskStats(m);
+      if (st.frac < 0.03 || st.frac > 0.7) continue;
+      const sd = side(m); if (sd.below < 0.12 || sd.above < 0.2) continue;
+      if (floorMask && coverOf(m, floorMask) > 0.15) continue;
+      const sc = st.frac + r.iou[k] * 0.2;
+      if (!best || sc > best.sc) best = { sc, m, lg };
+    }
+    if (best && coverOf(best.m, taken) < 0.5) {
+      for (let j = 0; j < n; j++) if (taken[j]) best.m[j] = 0; else if (best.m[j]) taken[j] = 255;
+      walls.push(logitsToMask(best.lg, true).map((v, j) => (best.m[j] ? v : 0)));
+    }
+    tick();
+  }
+  for (const [x, y] of ctrProbes) {
+    const i = (Math.floor(y) * W.w + Math.floor(x));
+    if (taken[i]) { tick(); continue; }
+    let r; try { r = await SAM.decode([[x, y, 1]]); } catch (e) { tick(); continue; }
+    let best = null;
+    for (const k of [0, 1, 2, 3]) {
+      if (r.stab[k] < 0.8 || r.area[k] < 0.003) continue;
+      const lg = k === r.pick ? r.mask : upLow(r.low, k), m = binMask(lg), st = maskStats(m);
+      if (st.frac < 0.004 || st.frac > 0.14 || st.bottom > 0.01) continue;
+      const bw = st.maxX - st.minX + 1, bh = st.maxY - st.minY + 1;
+      if (bw / bh < 2.2 || st.area / (bw * bh) < 0.45) continue;
+      const sd = side(m); if (sd.below < 0.95) continue;
+      if (floorMask && coverOf(m, floorMask) > 0.1) continue;
+      // what is right under the band? floor -> rug or table; anything else -> cabinet
+      let fl = 0, tot = 0; const hts = [];
+      for (let xx = st.minX; xx <= st.maxX; xx += 3) {
+        let yb = -1; for (let yy = st.maxY; yy >= st.minY; yy--) if (m[yy * W.w + xx]) { yb = yy; break; }
+        if (yb < 0) continue; tot++;
+        const yy = Math.min(W.h - 1, yb + Math.round(W.h * 0.02));
+        if (floorMask && floorMask[yy * W.w + xx] > 127) fl++;
+        const ft = floorTop[xx], yh = yH(xx);
+        if (ft > yb + 4 && yb > yh) hts.push(W.cam.hc * (1 - (yb - yh) / (ft - yh)));
+      }
+      if (!tot || fl / tot > 0.4) continue;
+      hts.sort((a, b) => a - b);
+      const ht = hts.length > 4 ? clamp(hts[hts.length >> 1], 0.6, 1.2) : 0.9;
+      const sc = st.frac + r.iou[k] * 0.05;
+      if (!best || sc > best.sc) best = { sc, m, lg, ht };
+    }
+    if (best && coverOf(best.m, taken) < 0.4) {
+      for (let j = 0; j < n; j++) if (taken[j]) best.m[j] = 0; else if (best.m[j]) taken[j] = 255;
+      counters.push({ mask: logitsToMask(best.lg, true).map((v, j) => (best.m[j] ? v : 0)), height: best.ht });
+    }
+    tick();
+  }
+  return { walls, counters };
+}
+/* ========================================================= phone relay
+   A customer scans the QR code on the computer, takes a photo on the phone,
+   and it opens on the computer. Two back ends:
+   - server: the small Node server in this folder (POST/GET api/relay/CODE)
+   - artifact: the hosted demo's own database and file store              */
+const ARTIFACT_URL = 'https://claude.ai/artifact/5PKgTv7rmZsrZAjHq35gmt';
+const Relay = {
+  mode: null, _init: null,
+  init() {
+    if (this._init) return this._init;
+    this._init = (async () => {
+      try {
+        const r = await withTimeout(fetch('api/relay/ping', { cache: 'no-store' }), 2500);
+        if (r.ok && (await r.text()).trim() === 'casamia-relay') { this.mode = 'server'; return this.mode; }
+      } catch (e) { /* no relay server here */ }
+      try {
+        if (window.claude && typeof window.claude.use === 'function') {
+          const [db, assets] = await Promise.all([window.claude.use('db'), window.claude.use('assets')]);
+          if (db && assets) { this.db = db; this.assets = assets; this.mode = 'artifact'; }
+        }
+      } catch (e) { /* not available in this view */ }
+      return this.mode;
+    })();
+    return this._init;
+  },
+  newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(6)); for (const b of r) s += A[b % A.length]; return s; },
+  link(code) { return (this.mode === 'server' ? location.origin + location.pathname : ARTIFACT_URL) + '?m=' + code; },
+  /* calls cb(blob) once per photo; returns a stop function */
+  watch(code, cb) {
+    let stopped = false, seen = 0;
+    const take = async (d) => {
+      if (stopped || !d || !(d.t > seen)) return; seen = d.t;
+      const url = d.url && /^\/_blob\//.test(d.url) ? d.url : d.asset ? '/_blob/' + d.asset : null; if (!url) return;
+      try { const b = await (await fetch(url)).blob(); cb(b); } catch (e) { console.warn('[relay] could not fetch photo', e); }
+      try { await this.assets.delete(d.asset); } catch (e) { /* not ours to delete */ }
+    };
+    if (this.mode === 'server') {
+      const poll = async () => {
+        while (!stopped) {
+          try {
+            const r = await fetch('api/relay/' + code, { cache: 'no-store' });
+            if (r.status === 200) cb(await r.blob());
+          } catch (e) { /* retry */ }
+          await sleep(1500);
+        }
+      };
+      poll();
+      return () => { stopped = true; };
+    }
+    if (this.mode === 'artifact') {
+      const ref = this.db.doc('relay/' + code); let unsub = null;
+      const val = (s) => (s && typeof s.data === 'function' ? s.data() : s);
+      try { unsub = ref.onSnapshot((s) => take(val(s)), () => {}); } catch (e) { unsub = null; }
+      const iv = setInterval(async () => { try { take(val(await ref.get())); } catch (e) { /* ignore */ } }, 4000);
+      return () => { stopped = true; clearInterval(iv); try { unsub && unsub(); } catch (e) { /* ignore */ } };
+    }
+    return () => {};
+  },
+  async send(code, blob) {
+    code = code.trim().toUpperCase();
+    if (this.mode === 'server') {
+      const r = await fetch('api/relay/' + code, { method: 'POST', body: blob, headers: { 'Content-Type': blob.type || 'image/jpeg' } });
+      if (!r.ok) throw new Error('upload failed');
+      return;
+    }
+    if (this.mode === 'artifact') {
+      const a = await this.assets.upload(blob);
+      await this.db.doc('relay/' + code).set({ asset: a.id, url: a.url, t: Date.now() });
+      return;
+    }
+    throw new Error('no relay');
+  }
+};
+/* Shrink a phone photo before sending: 2048 px is plenty for the visualizer. */
+async function compressPhoto(file) {
+  let src;
+  try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) { src = await loadImg(URL.createObjectURL(file)); }
+  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight, k = Math.min(1, 2048 / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  return new Promise((res) => c.toBlob((b) => res(b), 'image/jpeg', 0.9));
+}
+
+/* ======================================================= local storage */
+const Store = {
+  get(k, d) { try { const v = localStorage.getItem('casamia.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('casamia.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+};
+/* Recent rooms: thumbnails in localStorage, full photos in IndexedDB. */
+const Rooms = {
+  db: null,
+  open() {
+    if (this._o) return this._o;
+    this._o = new Promise((res) => {
+      try {
+        const rq = indexedDB.open('casamia-rooms', 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore('photos');
+        rq.onsuccess = () => { this.db = rq.result; res(this.db); };
+        rq.onerror = () => res(null);
+      } catch (e) { res(null); }
+    });
+    return this._o;
+  },
+  list() { return Store.get('rooms', []); },
+  async add(blob, thumb) {
+    const db = await this.open(); if (!db) return null;
+    const id = 'r' + Date.now().toString(36);
+    try { await new Promise((res, rej) => { const tx = db.transaction('photos', 'readwrite'); tx.objectStore('photos').put(blob, id); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); }
+    catch (e) { return null; }
+    const l = [{ id, thumb, t: Date.now() }, ...this.list()];
+    while (l.length > 8) { const o = l.pop(); this.remove(o.id, true); }
+    if (!Store.set('rooms', l)) { this.remove(id, true); return null; }
+    return id;
+  },
+  async get(id) {
+    const db = await this.open(); if (!db) return null;
+    return new Promise((res) => { try { const rq = db.transaction('photos').objectStore('photos').get(id); rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null); } catch (e) { res(null); } });
+  },
+  async remove(id, keepList) {
+    if (!keepList) Store.set('rooms', this.list().filter((r) => r.id !== id));
+    const db = await this.open(); if (!db) return;
+    try { db.transaction('photos', 'readwrite').objectStore('photos').delete(id); } catch (e) { /* ignore */ }
+  }
+};
 /* ================================================================== app */
 const SAMPLES = [
-  { id: 'living', name: 'Living room', apply: { Floor: 'calacatta-bianco' } },
-  { id: 'bathroom', name: 'Bathroom', apply: { Floor: 'carrara-hex', 'Back wall': 'ivory-satin-wall', 'Left wall': 'ivory-satin-wall', 'Right wall': 'ivory-satin-wall' } },
-  { id: 'kitchen', name: 'Kitchen', apply: { Floor: 'travertino-classic', 'Back wall': 'gloss-white-wall' } }
+  { id: 'living', name: 'Living room', apply: { Floor: 'marazzi-treverk-oak', 'Back wall': 'mar280' } },
+  { id: 'kitchen', name: 'Kitchen', apply: { Floor: 'nb-concrete-grey', 'Back wall': 'nb-white-gloss-20', Countertop: 'compac-unique-calacatta', 'Island top': 'compac-unique-calacatta' } },
+  { id: 'bathroom', name: 'Bathroom', apply: { Floor: 'nb-hex-mosaic', 'Back wall': 'por007', 'Left wall': 'por007', 'Right wall': 'por007' } }
 ];
-const GROUTS = [['#f1efea', 'White'], ['#c9c5bd', 'Light grey'], ['#cdb99a', 'Beige'], ['#6f6c68', 'Dark grey'], ['#262628', 'Charcoal']];
+const KIND = { floor: 'Floor', wall: 'Wall', counter: 'Countertop' };
+const KINDS = { floor: 'floors', wall: 'walls', counter: 'countertops' };
+const GROUTS = [['#f4f2ed', 'White'], ['#c9c5bd', 'Light grey'], ['#cdb99a', 'Beige'], ['#8a857e', 'Mid grey'], ['#55524e', 'Dark grey'], ['#222224', 'Black']];
 const PATTERNS = [[0, 'Straight'], [1, 'Brick ½'], [2, 'Offset ⅓'], [3, 'Herringbone']];
+const isTouch = () => matchMedia('(pointer: coarse)').matches;
 
 const S = {
-  surfaces: [], sel: null, tool: 'select', split: 0.5, source: null, sampleId: null, nextId: 1,
-  lastFloor: 'calacatta-bianco', lastWall: 'ivory-satin-wall', undo: [], redo: [], outline: [],
-  f: { q: '', look: 'all', use: '', finish: '', size: '', color: '' }, own: [], ownImg: null, ownFinish: 'Matt'
+  surfaces: [], sel: new Set(), selKind: null, tool: 'select', split: 0.5, source: null, sampleId: null, nextId: 1,
+  last: { floor: 'marazzi-gml-calacatta', wall: 'mar280', counter: 'compac-unique-calacatta' }, undo: [], redo: [], outline: [],
+  cat: null, tab: 'products', f: { q: '', color: '', finish: '', material: '', brand: '' }, showFilters: false,
+  favs: new Set(Store.get('favs', [])), own: [], ownImg: null, ownFinish: 'Matt', zoom: 1, pan: [0, 0], pop: null, reveal: 0, roomId: null
 };
 const texCache = new Map();
 const glCanvas = $('#gl'), ov = $('#ov'), octx = ov.getContext('2d');
 let dispW = 0, dispH = 0, dpr = 1, photoCanvas = null;
 
 const allProducts = () => [...S.own, ...PRODUCTS];
-const prodOf = (s) => (s && s.productId ? allProducts().find((p) => p.id === s.productId) : null);
-const selS = () => S.surfaces.find((s) => s.id === S.sel) || null;
+const byIdAny = (id) => allProducts().find((p) => p.id === id);
+const prodOf = (s) => (s && s.productId ? byIdAny(s.productId) : null);
+const selected = () => S.surfaces.filter((s) => S.sel.has(s.id));
+const selS = () => selected()[0] || null;
 const floorS = () => S.surfaces.find((s) => s.kind === 'floor');
+const ofKind = (k) => S.surfaces.filter((s) => s.kind === k);
 function tileDims(p) { if (p.own) return [p.size[0], p.size[1]]; return p.portrait ? [p.size[0], p.size[1]] : [p.size[1], p.size[0]]; }
 function texFor(p) {
   if (texCache.has(p.id)) return texCache.get(p.id);
   const t = p.image ? GL.imageTex(p.image) : GL.bake(p);
   texCache.set(p.id, t);
-  if (texCache.size > 8) { const k = texCache.keys().next().value; if (!S.surfaces.some((s) => s.productId === k)) { GL.gl.deleteTexture(texCache.get(k)); texCache.delete(k); } }
+  if (texCache.size > 10) { const k = texCache.keys().next().value; if (!S.surfaces.some((s) => s.productId === k)) { GL.gl.deleteTexture(texCache.get(k)); texCache.delete(k); } }
   return t;
 }
 function defaultGroutColor(p) {
   if (p.groutColor) return p.groutColor;
   const c = hex3(p.tex ? p.tex.c[0] : '#bbbbbb'); const l = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
-  return l < 0.3 ? '#2a2a2c' : l < 0.6 ? '#6f6c68' : '#c9c5bd';
+  return l < 0.3 ? '#222224' : l < 0.6 ? '#8a857e' : '#c9c5bd';
 }
 
 /* ---------------------------------------------------------------- render */
@@ -1104,9 +1413,10 @@ function scene(split) {
     gl.uniform1f(u.uAng, s.ang * Math.PI / 180);
     gl.uniform1f(u.uGloss, p.gloss); gl.uniform1f(u.uLight, s.light); gl.uniform1f(u.uSplit, split);
     gl.uniform1f(u.uHor, s.horizon); gl.uniform1f(u.uRefl, s.refl);
-    gl.uniform1f(u.uVar, p.image ? 0 : p.look === 'wood' ? 0.12 : p.look === 'plain' ? 0.02 : 0.05);
-    gl.uniform1f(u.uImg, p.image ? 1 : 0); gl.uniform1f(u.uCont, p.cont ? 1 : 0); gl.uniform1f(u.uFloor, s.kind === 'floor' ? 1 : 0);
+    gl.uniform1f(u.uVar, p.image ? 0 : p.look === 'parquet' ? 0.12 : p.look === 'decor' ? 0.06 : 0.05);
+    gl.uniform1f(u.uImg, p.image ? 1 : 0); gl.uniform1f(u.uCont, p.cont ? 1 : 0); gl.uniform1f(u.uFloor, s.kind === 'wall' ? 0 : 1);
     gl.uniform1f(u.uFlip, p.image || p.cont || p.tex.t === 8 ? 0 : 1);
+    gl.uniform1f(u.uDepth, s.depth); gl.uniform1f(u.uBright, s.bright);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   gl.disable(gl.BLEND);
@@ -1124,59 +1434,111 @@ function edgeCanvas(s) {
   }
   ctx.putImageData(im, 0, 0); s.edge = c; s.edgeV = s.v; return c;
 }
-const tintC = document.createElement('canvas');
-function tintFrom(mask) {
-  tintC.width = W.w; tintC.height = W.h; const ctx = tintC.getContext('2d'), im = ctx.createImageData(W.w, W.h), d = im.data, w = W.w;
+function tintCanvas(mask, rgb, alpha, into) {
+  const c = into || document.createElement('canvas'); c.width = W.w; c.height = W.h;
+  const ctx = c.getContext('2d'), im = ctx.createImageData(W.w, W.h), d = im.data, w = W.w;
   for (let i = 0; i < mask.length; i++) {
     if (mask[i] < 128) continue; const o = i * 4;
     const x = i % w, edge = x === 0 || x === w - 1 || mask[i - 1] < 128 || mask[i + 1] < 128 || mask[i - w] < 128 || mask[i + w] < 128;
-    if (edge) { d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = 255; } else { d[o] = 118; d[o + 1] = 144; d[o + 2] = 255; d[o + 3] = 80; }
+    if (edge) { d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = 255; } else { d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = alpha; }
   }
-  ctx.putImageData(im, 0, 0); return tintC;
+  ctx.putImageData(im, 0, 0); return c;
 }
+const tintC = document.createElement('canvas');
+const tintFrom = (mask) => tintCanvas(mask, [232, 131, 74], 42, tintC);
+const KCOL = { floor: [232, 131, 74], wall: [255, 255, 255], counter: [120, 170, 255] };
 let hoverTint = null, hoverSurf = null, pointer = null;
+function markerOf(s) {
+  if (s.mk && s.mkV === s.v) return s.mk;
+  let sx = 0, sy = 0, n = 0; const m = s.mask;
+  for (let i = 0; i < m.length; i += 5) if (m[i] > 127) { sx += i % W.w; sy += (i / W.w) | 0; n++; }
+  let p = n ? [sx / n, sy / n] : [W.w / 2, W.h / 2];
+  // keep the marker on the surface (an L-shaped wall's centroid can be off it)
+  if (!n || m[Math.floor(p[1]) * W.w + Math.floor(p[0])] < 128) {
+    let best = null, bd = 1e18;
+    for (let i = 0; i < m.length; i += 13) if (m[i] > 127) { const x = i % W.w, y = (i / W.w) | 0, dd = (x - p[0]) ** 2 + (y - p[1]) ** 2; if (dd < bd) { bd = dd; best = [x, y]; } }
+    if (best) p = best;
+  }
+  s.mk = p; s.mkV = s.v; return p;
+}
+const showMarkers = () => S.tool === 'select' && S.selKind && ofKind(S.selKind).length > 1;
+function markerAt(sx, sy) {
+  if (!showMarkers()) return null;
+  for (const s of ofKind(S.selKind)) { const m = toScreen(...markerOf(s)); if (Math.hypot(m[0] - sx, m[1] - sy) < (isTouch() ? 22 : 16)) return s; }
+  return null;
+}
 function drawOverlay() {
   octx.setTransform(dpr, 0, 0, dpr, 0, 0); octx.clearRect(0, 0, dispW, dispH);
   octx.imageSmoothingEnabled = true;
-  const s = selS();
+  const z = S.zoom;
   if (S.tool === 'compare') {
     const x = S.split * dispW;
-    octx.fillStyle = 'rgba(255,255,255,.95)'; octx.fillRect(x - 1, 0, 2, dispH);
-    octx.beginPath(); octx.arc(x, dispH / 2, 18, 0, 7); octx.fill();
-    octx.fillStyle = '#121417'; octx.beginPath(); octx.moveTo(x - 9, dispH / 2); octx.lineTo(x - 3, dispH / 2 - 6); octx.lineTo(x - 3, dispH / 2 + 6); octx.fill();
-    octx.beginPath(); octx.moveTo(x + 9, dispH / 2); octx.lineTo(x + 3, dispH / 2 - 6); octx.lineTo(x + 3, dispH / 2 + 6); octx.fill();
+    octx.fillStyle = 'rgba(255,255,255,.95)'; octx.fillRect(x - 1 / z, 0, 2 / z, dispH);
+    octx.beginPath(); octx.arc(x, dispH / 2, 18 / z, 0, 7); octx.fill();
+    octx.fillStyle = '#1b1b1b'; const a = 6 / z;
+    octx.beginPath(); octx.moveTo(x - 9 / z, dispH / 2); octx.lineTo(x - 3 / z, dispH / 2 - a); octx.lineTo(x - 3 / z, dispH / 2 + a); octx.fill();
+    octx.beginPath(); octx.moveTo(x + 9 / z, dispH / 2); octx.lineTo(x + 3 / z, dispH / 2 - a); octx.lineTo(x + 3 / z, dispH / 2 + a); octx.fill();
     pill('Before', 12, 12); pill('After', dispW - 12, 12, true);
     return;
   }
-  if (hoverTint && S.tool === 'select') { octx.globalAlpha = 1; octx.drawImage(hoverTint, 0, 0, dispW, dispH); }
-  if (s && S.tool !== 'persp') { octx.globalAlpha = 0.9; octx.drawImage(edgeCanvas(s), 0, 0, dispW, dispH); octx.globalAlpha = 1; }
+  // reveal after the scan: every surface lights up with its label
+  if (S.reveal) {
+    const t = (performance.now() - S.reveal) / 1700;
+    if (t >= 1) S.reveal = 0;
+    else {
+      const a = t < 0.25 ? t / 0.25 : 1 - (t - 0.25) / 0.75;
+      octx.globalAlpha = a;
+      for (const s of S.surfaces) { if (!s.rv || s.rvV !== s.v) { s.rv = tintCanvas(s.mask, KCOL[s.kind], 90); s.rvV = s.v; } octx.drawImage(s.rv, 0, 0, dispW, dispH); }
+      for (const s of S.surfaces) { const m = toScreen(...markerOf(s)); pill(KIND[s.kind], m[0], m[1], false, true); }
+      octx.globalAlpha = 1;
+      draw();
+      return;
+    }
+  }
+  if (hoverTint && S.tool === 'select') octx.drawImage(hoverTint, 0, 0, dispW, dispH);
+  if (S.tool !== 'persp') { octx.globalAlpha = 0.95; for (const s of selected()) octx.drawImage(edgeCanvas(s), 0, 0, dispW, dispH); octx.globalAlpha = 1; }
+  if (showMarkers()) for (const s of ofKind(S.selKind)) drawMarker(s, S.sel.has(s.id));
+  const s = selS();
   if (s && S.tool === 'persp') drawPersp(s);
   if ((S.tool === 'add' || S.tool === 'erase') && pointer) {
     const r = brushR() / W.w * dispW;
-    octx.strokeStyle = '#fff'; octx.lineWidth = 1.5; octx.beginPath(); octx.arc(pointer[0], pointer[1], r, 0, 7); octx.stroke();
-    octx.strokeStyle = 'rgba(0,0,0,.5)'; octx.lineWidth = 1; octx.beginPath(); octx.arc(pointer[0], pointer[1], r + 1.5, 0, 7); octx.stroke();
+    octx.strokeStyle = '#fff'; octx.lineWidth = 1.5 / z; octx.beginPath(); octx.arc(pointer[0], pointer[1], r, 0, 7); octx.stroke();
+    octx.strokeStyle = 'rgba(0,0,0,.5)'; octx.lineWidth = 1 / z; octx.beginPath(); octx.arc(pointer[0], pointer[1], r + 1.5 / z, 0, 7); octx.stroke();
   }
   if (S.tool === 'outline' && S.outline.length) {
     const pts = S.outline.map((p) => toScreen(p[0], p[1]));
-    octx.fillStyle = 'rgba(118,144,255,.25)'; octx.strokeStyle = '#fff'; octx.lineWidth = 2;
+    octx.fillStyle = 'rgba(232,131,74,.22)'; octx.strokeStyle = '#fff'; octx.lineWidth = 2 / z;
     octx.beginPath(); pts.forEach((p, i) => (i ? octx.lineTo(p[0], p[1]) : octx.moveTo(p[0], p[1])));
     if (pointer) octx.lineTo(pointer[0], pointer[1]);
     octx.closePath(); octx.fill(); octx.stroke();
-    pts.forEach((p, i) => { octx.fillStyle = i === 0 ? '#7690ff' : '#fff'; octx.beginPath(); octx.arc(p[0], p[1], i === 0 ? 7 : 5, 0, 7); octx.fill(); });
+    pts.forEach((p, i) => { octx.fillStyle = i === 0 ? '#e8834a' : '#fff'; octx.beginPath(); octx.arc(p[0], p[1], (i === 0 ? 7 : 5) / z, 0, 7); octx.fill(); });
   }
 }
-function pill(t, x, y, right) {
-  octx.font = '600 12.5px "Instrument Sans",system-ui'; const w = octx.measureText(t).width + 18;
-  const X = right ? x - w : x; octx.fillStyle = 'rgba(18,20,23,.78)';
-  octx.beginPath(); octx.roundRect ? octx.roundRect(X, y, w, 26, 7) : octx.rect(X, y, w, 26); octx.fill();
-  octx.fillStyle = '#fff'; octx.fillText(t, X + 9, y + 17.5);
+function drawMarker(s, on) {
+  const [x, y] = toScreen(...markerOf(s)), z = S.zoom, r = 13 / z;
+  octx.save(); octx.shadowColor = 'rgba(0,0,0,.35)'; octx.shadowBlur = 8 / z;
+  octx.fillStyle = on ? '#e8834a' : 'rgba(255,255,255,.92)'; octx.beginPath(); octx.arc(x, y, r, 0, 7); octx.fill(); octx.restore();
+  octx.lineWidth = 2 / z; octx.strokeStyle = '#fff'; octx.beginPath(); octx.arc(x, y, r, 0, 7); octx.stroke();
+  if (on) { octx.strokeStyle = '#fff'; octx.lineWidth = 2.4 / z; octx.lineCap = 'round'; octx.lineJoin = 'round'; octx.beginPath(); octx.moveTo(x - 5.5 / z, y + 0.5 / z); octx.lineTo(x - 1.5 / z, y + 4.5 / z); octx.lineTo(x + 6 / z, y - 4 / z); octx.stroke(); }
+  else { octx.strokeStyle = '#8a857e'; octx.lineWidth = 1.5 / z; octx.beginPath(); octx.arc(x, y, r - 4 / z, 0, 7); octx.stroke(); }
+}
+function pill(t, x, y, right, center) {
+  const z = S.zoom;
+  octx.save(); octx.setTransform(dpr / z, 0, 0, dpr / z, 0, 0); x *= z; y *= z;
+  octx.font = '500 11px Jost,Arial,sans-serif'; const label = t.toUpperCase(); const w = octx.measureText(label).width * 1.16 + 20;
+  const X = center ? x - w / 2 : right ? x - w : x, Y = center ? y - 13 : y;
+  octx.fillStyle = 'rgba(255,255,255,.96)'; octx.shadowColor = 'rgba(0,0,0,.2)'; octx.shadowBlur = 10;
+  octx.fillRect(X, Y, w, 26); octx.shadowBlur = 0;
+  octx.fillStyle = '#1b1b1b'; let cx = X + 10;
+  for (const ch of label) { octx.fillText(ch, cx, Y + 17); cx += octx.measureText(ch).width * 1.16 + 0.2; }
+  octx.restore();
 }
 function drawPersp(s) {
   if (!s.hq) s.hq = handleQuad(s);
   octx.globalAlpha = 0.5; octx.drawImage(edgeCanvas(s), 0, 0, dispW, dispH); octx.globalAlpha = 1;
-  const hq = s.hq; if (!hq) return;
+  const hq = s.hq; if (!hq) return; const z = S.zoom;
   const [u0, v0, u1, v1] = hq.rect, N = 6;
-  octx.strokeStyle = 'rgba(255,255,255,.55)'; octx.lineWidth = 1;
+  octx.strokeStyle = 'rgba(255,255,255,.55)'; octx.lineWidth = 1 / z;
   octx.beginPath();
   for (let i = 1; i < N; i++) {
     const u = lerp(u0, u1, i / N), v = lerp(v0, v1, i / N);
@@ -1186,25 +1548,33 @@ function drawPersp(s) {
   }
   octx.stroke();
   const q = hq.quad.map((p) => toScreen(p[0], p[1]));
-  octx.strokeStyle = '#7690ff'; octx.lineWidth = 2.5; octx.beginPath(); q.forEach((p, i) => (i ? octx.lineTo(p[0], p[1]) : octx.moveTo(p[0], p[1]))); octx.closePath(); octx.stroke();
-  q.forEach((p) => { octx.fillStyle = '#fff'; octx.beginPath(); octx.arc(p[0], p[1], 9, 0, 7); octx.fill(); octx.strokeStyle = '#2347d6'; octx.lineWidth = 3; octx.stroke(); });
+  octx.strokeStyle = '#e8834a'; octx.lineWidth = 2.5 / z; octx.beginPath(); q.forEach((p, i) => (i ? octx.lineTo(p[0], p[1]) : octx.moveTo(p[0], p[1]))); octx.closePath(); octx.stroke();
+  q.forEach((p) => { octx.fillStyle = '#fff'; octx.beginPath(); octx.arc(p[0], p[1], 9 / z, 0, 7); octx.fill(); octx.strokeStyle = '#c8693f'; octx.lineWidth = 3 / z; octx.stroke(); });
 }
 
-/* ---------------------------------------------------------------- layout */
+/* ---------------------------------------------------------------- layout + zoom */
 function layout() {
-  const st = $('#stage'); const cs = getComputedStyle(st);
+  const st = $('#stage'); if (!st.clientWidth) return; const cs = getComputedStyle(st);
   const aw = st.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
   const ah = st.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
   if (!W.w || aw <= 0 || ah <= 0) return;
   const k = Math.min(aw / W.w, ah / W.h);
   dispW = Math.max(1, Math.floor(W.w * k)); dispH = Math.max(1, Math.floor(W.h * k));
-  dpr = Math.min(2, window.devicePixelRatio || 1);
-  const wrap = $('#wrap'); wrap.style.width = dispW + 'px'; wrap.style.height = dispH + 'px';
+  dpr = Math.min(2, window.devicePixelRatio || 1) * Math.min(2, S.zoom);
+  const view = $('#view'); view.style.width = dispW + 'px'; view.style.height = dispH + 'px';
   glCanvas.style.width = dispW + 'px'; glCanvas.style.height = dispH + 'px';
   glCanvas.width = Math.round(dispW * dpr); glCanvas.height = Math.round(dispH * dpr);
   ov.width = Math.round(dispW * dpr); ov.height = Math.round(dispH * dpr);
-  drawNow();
+  applyZoom(); drawNow();
 }
+function applyZoom() {
+  const z = S.zoom, mx = dispW * (z - 1) / 2, my = dispH * (z - 1) / 2;
+  S.pan[0] = clamp(S.pan[0], -mx, mx); S.pan[1] = clamp(S.pan[1], -my, my);
+  $('#view').style.transform = z === 1 ? '' : `translate(${-dispW * (z - 1) / 2 + S.pan[0]}px,${-dispH * (z - 1) / 2 + S.pan[1]}px) scale(${z})`;
+  $('#zoomPct').textContent = Math.round(z * 100) + '%';
+  $('#stage').style.overflow = 'hidden';
+}
+function setZoom(z) { const was = S.zoom; S.zoom = clamp(Math.round(z * 4) / 4, 1, 4); if (S.zoom === 1) S.pan = [0, 0]; if (was !== S.zoom) layout(); }
 
 /* ---------------------------------------------------------------- photo */
 function setPhoto(src, sw, sh) {
@@ -1228,15 +1598,15 @@ function setPhoto(src, sw, sh) {
   W.half = { w: hw, h: hh, lin };
   GL.photoTex(photoCanvas);
   for (const s of S.surfaces) GL.freeSurface(s);
-  S.surfaces = []; S.sel = null; S.undo = []; S.redo = []; S.outline = []; S.nextId = 1;
-  hoverTint = null; hoverSurf = null; Hover.clear(); SAM.encoded = false;
+  S.surfaces = []; S.sel = new Set(); S.selKind = null; S.undo = []; S.redo = []; S.outline = []; S.nextId = 1; S.zoom = 1; S.pan = [0, 0]; S.reveal = 0;
+  hoverTint = null; hoverSurf = null; Hover.clear(); SAM.encoded = false; Guide.hide(); closePop();
   layout();
 }
 
 /* ---------------------------------------------------------------- surfaces */
 function newSurface(kind, mask, H, name) {
-  const s = { id: S.nextId++, kind, name: name || '', mask, H, G: null, productId: null, pat: 0, ang: 0, grout: 0.2, groutColor: '#c9c5bd', scale: 1, light: 0.92, detail: 0.35, refl: 1, orig: [0, 0], v: 1, area: 0 };
-  if (!s.name) s.name = kind === 'floor' ? (floorS() ? 'Floor ' + (S.surfaces.filter((x) => x.kind === 'floor').length + 1) : 'Floor') : 'Wall ' + (S.surfaces.filter((x) => x.kind === 'wall').length + 1);
+  const s = { id: S.nextId++, kind, name: name || '', mask, H, G: null, productId: null, pat: 0, ang: 0, grout: 0.2, groutColor: '#c9c5bd', depth: 0.5, bright: 1, scale: 1, light: 0.92, detail: 0.35, refl: 1, orig: [0, 0], v: 1, area: 0, height: 0.9 };
+  if (!s.name) { const n = ofKind(kind).length + 1; s.name = kind === 'floor' ? (n > 1 ? 'Floor ' + n : 'Floor') : KIND[kind] + ' ' + n; }
   S.surfaces.push(s); refreshSurface(s); return s;
 }
 function fixSign(s) {
@@ -1248,7 +1618,7 @@ function fixSign(s) {
 function refreshSurface(s, light) {
   s.v++; s.hq = null; fixSign(s);
   GL.maskTex(s);
-  if (!light) { computeShade(s); if (s.kind === 'floor') computeTop(s); }
+  if (!light) { computeShade(s); if (s.kind !== 'wall') computeTop(s); }
   surfaceStats(s);
 }
 function exclusive(mask, except) {
@@ -1261,82 +1631,178 @@ function setProduct(s, p, silent) {
   s.grout = p.grout ?? (p.size[0] <= 30 ? 0.25 : 0.2);
   s.groutColor = defaultGroutColor(p);
   const td = tileDims(p);
+  if (p.pat != null && (!prev || prev.id !== p.id)) s.pat = p.pat;
+  else if (p.look !== 'parquet' && prev && prev.look === 'parquet' && s.pat !== 0) s.pat = 0;
   if (s.pat === 3 && Math.max(...td) / Math.min(...td) < 1.8) s.pat = 0;
-  if (p.look === 'wood' && (!prev || prev.look !== 'wood') && s.pat === 0) s.pat = 2;
-  if (p.look !== 'wood' && prev && prev.look === 'wood' && s.pat === 2) s.pat = 0;
-  if (s.kind === 'floor') S.lastFloor = p.id; else S.lastWall = p.id;
-  if (!silent && !p.own && !p.use.includes(s.kind)) toast(`${p.name} is sold as a ${p.use.join(' and ')} tile. It's shown here so you can compare.`);
+  S.last[s.kind] = p.id;
+  if (!silent && !p.own && !p.use.includes(s.kind)) toast(`${p.name} is sold for ${p.use.map((u) => KINDS[u]).join(' and ')}. Shown here so you can compare.`);
 }
-function selectSurface(id) { S.sel = id; renderRight(); renderCatalogState(); draw(); }
-function removeSurface(s) {
-  pushUndo(); GL.freeSurface(s); S.surfaces = S.surfaces.filter((x) => x !== s); if (S.sel === s.id) S.sel = S.surfaces[0]?.id || null;
-  renderRight(); renderCatalogState(); draw();
-}
-function geomFor(kind, mask) {
+function geomFor(kind, mask, height) {
   if (!W.cam) W.cam = estimateCamera(detectSegments(W.gray, W.w, W.h), W.w, W.h);
-  if (kind === 'floor') return floorH(W.cam);
-  return wallGeometry(mask, W.cam, floorS()?.mask);
+  if (kind === 'floor') {
+    let H = floorH(W.cam);
+    if (!planeOK(H, mask) && S.source === 'photo') { W.cam = fitPitchToFloor(W.cam, mask); H = floorH(W.cam); }
+    return H;
+  }
+  if (kind === 'counter') { const H = counterH(W.cam, height || 0.9); return planeOK(H, mask) ? H : floorH(W.cam); }
+  let H = null;
+  try { H = wallGeometry(mask, W.cam, floorS()?.mask); } catch (e) { H = null; }
+  if (!planeOK(H, mask)) H = wallFacing(mask, W.cam);
+  return H;
 }
 function addRegion(mask, opts = {}) {
   exclusive(mask);
-  const st = maskStats(mask);
-  if (st.area < W.w * W.h * 0.004) { toast('That area is too small to tile.'); return null; }
+  let st = maskStats(mask);
+  if (st.area < W.w * W.h * 0.004 && opts.lv) {
+    const lv = opts.lv;
+    for (let li = lv.li + 1; li < lv.order.length && st.area < W.w * W.h * 0.004; li++) {
+      const k = lv.order[li]; mask = exclusive(logitsToMask(k === lv.pick ? lv.mask : upLow(lv.low, k), true)); st = maskStats(mask); lv.li = li;
+    }
+  }
+  if (st.area < W.w * W.h * 0.001) return null;
   let kind = opts.kind;
   if (!kind) kind = !floorS() && st.bottom > 0.12 && st.cy > 0.55 ? 'floor' : (st.cy > 0.6 && st.bottom > 0.3 ? 'floor' : 'wall');
   pushUndo();
-  let created = [];
+  const created = [];
   if (kind === 'floor') {
     if (!floorS() && S.source === 'photo') W.cam = fitPitchToFloor(W.cam, mask);
     created.push(newSurface('floor', mask, geomFor('floor', mask)));
+  } else if (kind === 'counter') {
+    created.push(newSurface('counter', mask, geomFor('counter', mask)));
   } else {
     const parts = S.source === 'photo' ? splitWallMask(mask, W.cam) : [mask];
     for (const m of parts) created.push(newSurface('wall', m, geomFor('wall', m)));
   }
-  for (const s of created) { const p = byIdAny(kind === 'floor' ? S.lastFloor : S.lastWall); if (p) setProduct(s, p, true); }
+  if (opts.apply !== false) for (const s of created) { const p = byIdAny(S.last[kind]); if (p) setProduct(s, p, true); }
   if (created.length === 1 && opts.lv) created[0].lv = { ...opts.lv };
-  S.sel = created[0].id;
-  renderRight(); renderCatalogState(); draw();
-  if (created.length > 1) toast(`Found ${created.length} walls at the corners. Each one has its own perspective.`);
+  setSelection(kind, created.map((s) => s.id));
+  if (created.length > 1) toast(`Found ${created.length} walls at the corners. Each one gets its own perspective.`);
   return created[0];
 }
-const byIdAny = (id) => allProducts().find((p) => p.id === id);
+
+/* ---------------------------------------------------------------- selection */
+function setSelection(kind, ids) {
+  hoverTint = null; hoverSurf = null; S.selKind = kind; S.sel = new Set(ids || []);
+  if (kind && S.cat !== kind) { S.cat = kind; S.tab = 'products'; renderSide(); }
+  else renderCatalogState();
+  closePop(); renderBar(); renderSelBar(); draw();
+}
+function selectAllOf(kind) { setSelection(kind, ofKind(kind).map((s) => s.id)); }
+function toggleSel(s) {
+  if (S.selKind !== s.kind) { setSelection(s.kind, [s.id]); return; }
+  hoverTint = null; hoverSurf = null;
+  const n = new Set(S.sel); n.has(s.id) ? n.delete(s.id) : n.add(s.id);
+  S.sel = n; renderCatalogState(); closePop(); renderBar(); renderSelBar(); draw();
+}
+function renderSelBar() {
+  const k = S.selKind, all = k ? ofKind(k) : [];
+  const show = S.tool === 'select' && k && all.length > 1 && !Guide.step;
+  $('#selbar').hidden = !show; $('#hint').style.visibility = show || Guide.step ? 'hidden' : '';
+  if (!show) return;
+  const narrow = innerWidth < 560;
+  $('#selTxt').textContent = narrow ? `${S.sel.size}/${all.length} ${KINDS[k]}` : `${S.sel.size} of ${all.length} ${KINDS[k]} selected`;
+  $('#selAll').textContent = narrow ? 'All' : 'Select all'; $('#selNone').textContent = narrow ? 'None' : 'Deselect all';
+  $('#selAll').disabled = S.sel.size === all.length; $('#selNone').disabled = !S.sel.size;
+}
+function removeSurface(s) {
+  pushUndo(); GL.freeSurface(s); S.surfaces = S.surfaces.filter((x) => x !== s); S.sel.delete(s.id);
+  if (!S.sel.size && !ofKind(S.selKind).length) S.selKind = null;
+  renderAll();
+}
+function renderAll() { renderSide(); renderBar(); renderSelBar(); setHint(); draw(); }
 
 /* ---------------------------------------------------------------- undo */
 function snap() {
-  return { sel: S.sel, nextId: S.nextId, list: S.surfaces.map((s) => ({ ...s, mask: s.mask.slice(), H: s.H.slice(), orig: s.orig.slice(), maskTex: null, shadeTex: null, topTex: null, edge: null, hq: null })) };
+  return { sel: [...S.sel], selKind: S.selKind, nextId: S.nextId, list: S.surfaces.map((s) => ({ ...s, mask: s.mask.slice(), H: s.H.slice(), orig: s.orig.slice(), maskTex: null, shadeTex: null, topTex: null, edge: null, rv: null, hq: null })) };
 }
 function pushUndo() { S.undo.push(snap()); if (S.undo.length > 30) S.undo.shift(); S.redo = []; updUndo(); }
 function restore(st) {
   for (const s of S.surfaces) GL.freeSurface(s);
   S.surfaces = st.list.map((s) => ({ ...s, mask: s.mask.slice(), H: s.H.slice(), orig: s.orig.slice() }));
-  S.sel = st.sel; S.nextId = st.nextId;
+  S.sel = new Set(st.sel); S.selKind = st.selKind; S.nextId = st.nextId;
   for (const s of S.surfaces) refreshSurface(s);
-  renderRight(); renderCatalogState(); draw(); updUndo();
+  renderAll(); updUndo();
 }
 function undo() { if (!S.undo.length) return; S.redo.push(snap()); restore(S.undo.pop()); }
 function redo() { if (!S.redo.length) return; S.undo.push(snap()); restore(S.redo.pop()); }
-function updUndo() { $('#undo').disabled = !S.undo.length; $('#redo').disabled = !S.redo.length; }
+function updUndo() { const u = $('[data-m=undo]'), r = $('[data-m=redo]'); if (u) u.disabled = !S.undo.length; if (r) r.disabled = !S.redo.length; }
 
-/* ---------------------------------------------------------------- busy / toast */
-function busy(t, p, pct) {
-  const b = $('#busy');
-  if (t === false) { b.classList.remove('show'); return; }
-  b.classList.add('show'); $('#busyT').textContent = t; $('#busyP').textContent = p || '';
-  const bar = $('#busyBar'); bar.classList.toggle('indet', pct == null); bar.firstElementChild.style.width = pct == null ? '' : Math.round(pct * 100) + '%';
+/* ---------------------------------------------------------------- loader / scan / toast */
+function loader(title, text, pct) {
+  const l = $('#loader');
+  if (title === false) { l.classList.remove('show'); return; }
+  l.classList.add('show'); $('#loadT').textContent = title; $('#loadP').textContent = text || '';
+  const ring = $('#ring'), fg = $('#ringFg');
+  ring.classList.toggle('indet', pct == null);
+  fg.style.strokeDashoffset = pct == null ? 276.5 * 0.72 : 276.5 * (1 - clamp(pct, 0, 1));
+  $('#ringPct').textContent = pct == null ? '' : Math.round(pct * 100) + '%';
 }
+function scan(on, text) {
+  $('#scan').classList.toggle('show', !!on); $('#scanLbl').hidden = !on;
+  if (text) $('#scanTxt').textContent = text;
+}
+function revealSurfaces() { if (!S.surfaces.length) return; S.reveal = performance.now(); draw(); }
 let toastT = 0;
 function toast(msg, ms = 3600) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+
+/* ---------------------------------------------------------------- screens */
+let relayStop = null;
+function showLanding() {
+  $('#app').hidden = true; $('#landing').hidden = false; window.scrollTo(0, 0); closeModals(); closePop(); $('#menu').classList.remove('show');
+  renderMyRooms(); startRelay();
+  if (!SAM.loading) setTimeout(() => SAM.start(), 400);
+}
+function showApp() {
+  $('#landing').hidden = true; $('#app').hidden = false; window.scrollTo(0, 0);
+  if (relayStop) { relayStop(); relayStop = null; }
+  requestAnimationFrame(layout);
+}
+async function startRelay() {
+  const box = $('#qrBox');
+  const mode = await Relay.init();
+  if ($('#landing').hidden) return;
+  if (!mode) {
+    $('#qr').innerHTML = '<svg class="i" viewBox="0 0 24 24" style="width:40px;height:40px;color:#b8b2ab"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>';
+    $('#qrCode').textContent = ''; $('#qrStatus').innerHTML = '<span>Phone upload switches on when the page runs on Casamia’s server.</span>';
+    return;
+  }
+  if (relayStop) return;
+  const code = Relay.newCode(), link = Relay.link(code);
+  try {
+    const q = qrcode(0, 'M'); q.addData(link); q.make();
+    $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  } catch (e) { $('#qr').textContent = ''; }
+  $('#qrCode').textContent = code; box.title = link;
+  $('#qrStatus').innerHTML = `<span class="pulse"></span><span>Waiting for your phone… or open this page on it and enter the code</span>`;
+  relayStop = Relay.watch(code, (blob) => { toast('Photo received from your phone.'); loadPhotoFile(blob); });
+}
+function renderMyRooms() {
+  const l = Rooms.list(); $('#myRooms').hidden = !l.length;
+  const g = $('#myRoomsGrid'); g.textContent = '';
+  for (const r of l) {
+    const b = document.createElement('div'); b.className = 'room'; b.setAttribute('role', 'button'); b.tabIndex = 0;
+    const im = document.createElement('img'); im.src = r.thumb; im.alt = '';
+    const sp = document.createElement('span'); sp.textContent = new Date(r.t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' · ' + new Date(r.t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+    const del = document.createElement('button'); del.className = 'del'; del.type = 'button'; del.setAttribute('aria-label', 'Remove this room');
+    del.innerHTML = '<svg class="i" viewBox="0 0 24 24" style="width:15px;height:15px"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    del.addEventListener('click', (e) => { e.stopPropagation(); Rooms.remove(r.id); renderMyRooms(); });
+    const open = async () => { const blob = await Rooms.get(r.id); if (blob) loadPhotoFile(blob, { saved: r.id }); else { Rooms.remove(r.id); renderMyRooms(); toast('That photo is no longer stored on this device.'); } };
+    b.addEventListener('click', open); b.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+    b.append(im, sp, del); g.append(b);
+  }
+}
 
 /* ---------------------------------------------------------------- loading */
 async function loadSample(id) {
   const def = SAMPLES.find((s) => s.id === id);
-  busy('Opening the ' + def.name.toLowerCase(), 'Laying out the sample room…', null);
+  showApp(); loader('Opening the ' + def.name.toLowerCase(), 'Laying out the demo room', null);
   try {
     const [meta, img, mimg] = await Promise.all([
       fetch(`rooms/${id}.json`).then((r) => r.json()), loadImg(`rooms/${id}.jpg`), loadImg(`rooms/${id}-mask.png`)
     ]);
-    S.source = 'sample'; S.sampleId = id; W.cam = null;
+    S.source = 'sample'; S.sampleId = id; W.cam = null; ++photoToken;
     setPhoto(img, img.naturalWidth, img.naturalHeight);
+    loader(false); scan(true, 'Scanning floors, walls and countertops'); await sleep(1100);
     const mc = document.createElement('canvas'); mc.width = meta.w; mc.height = meta.h;
     const mx = mc.getContext('2d', { willReadFrequently: true }); mx.drawImage(mimg, 0, 0);
     const lab = mx.getImageData(0, 0, meta.w, meta.h).data;
@@ -1353,95 +1819,189 @@ async function loadSample(id) {
       const s = newSurface(sf.kind, u8, H, sf.name); s.H0 = H.slice();
       const pid = def.apply[sf.name]; if (pid) setProduct(s, byId(pid), true);
     }
-    S.sel = floorS()?.id || S.surfaces[0]?.id;
     S.undo = []; updUndo();
-    renderRight(); renderCatalogState(); setHint(); draw();
-  } catch (e) { console.error(e); toast('Could not open that room.'); }
-  busy(false);
+    scan(false); revealSurfaces();
+    setSelection(null, []); S.cat = null; renderAll();
+  } catch (e) { console.warn('[visualizer] demo room skipped', e); loader(false); scan(false); }
 }
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
 
-async function loadPhotoFile(file) {
-  if (!file || !/^image\//.test(file.type)) { toast('Please choose a photo (JPG or PNG).'); return; }
-  closeModals();
-  busy('Reading your photo', 'Preparing the image…', null);
+async function loadPhotoFile(file, opts = {}) {
+  const bad = () => { showLanding(); $('#startNote').hidden = false; };
+  if (!file || (file.type && !/^image\//.test(file.type))) { bad(); return; }
+  closeModals(); showApp();
+  loader('Loading your room', 'Preparing the photo', null);
   let src, w, h;
   try { src = await createImageBitmap(file, { imageOrientation: 'from-image' }); w = src.width; h = src.height; }
-  catch (e) { try { const url = URL.createObjectURL(file); src = await loadImg(url); w = src.naturalWidth; h = src.naturalHeight; } catch (e2) { busy(false); toast('That photo could not be opened.'); return; } }
-  S.source = 'photo'; S.sampleId = null;
+  catch (e) { try { const url = URL.createObjectURL(file); src = await loadImg(url); w = src.naturalWidth; h = src.naturalHeight; } catch (e2) { loader(false); bad(); return; } }
+  $('#startNote').hidden = true;
+  S.source = 'photo'; S.sampleId = null; S.cat = null; S.tab = 'products';
   setPhoto(src, w, h);
-  renderRight(); renderCatalogState();
+  renderAll();
+  if (!opts.saved) saveRoom(file, src, w, h);
   await analyse();
 }
+async function saveRoom(file, src, w, h) {
+  try {
+    const c = document.createElement('canvas'), k = 360 / Math.max(w, h); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    const blob = file.size > 3e6 ? await new Promise((r) => { const b = document.createElement('canvas'); const kk = Math.min(1, 2048 / Math.max(w, h)); b.width = Math.round(w * kk); b.height = Math.round(h * kk); b.getContext('2d').drawImage(src, 0, 0, b.width, b.height); b.toBlob(r, 'image/jpeg', 0.9); }) : file;
+    await Rooms.add(blob, c.toDataURL('image/jpeg', 0.72));
+  } catch (e) { /* storage is a convenience only */ }
+}
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+const waitFor = (fn, ms) => new Promise((res) => { const t0 = performance.now(); const tick = () => (fn() || performance.now() - t0 > ms ? res() : setTimeout(tick, 150)); tick(); });
+let photoToken = 0;
+async function retryAiInBackground(tok) {
+  try {
+    if (SAM.failed) SAM.reset();
+    await SAM.start();
+    if (tok === photoToken && !SAM.encoded) await SAM.encode();
+  } catch (e) { console.warn('[visualizer] room AI unavailable, using colour matching', e); }
+}
 async function analyse() {
-  busy('Reading your photo', 'Measuring perspective from the lines in the room…', null); await nextFrame(); await sleep(30);
-  const t0 = performance.now();
-  W.cam = estimateCamera(detectSegments(W.gray, W.w, W.h), W.w, W.h);
+  const tok = ++photoToken;
+  Guide.hide();
+  loader('Loading your room', 'Measuring perspective from the lines in the room', null); await nextFrame(); await sleep(30);
+  try { W.cam = estimateCamera(detectSegments(W.gray, W.w, W.h), W.w, W.h); }
+  catch (e) { W.cam = camFromVertical(0.71 * Math.max(W.w, W.h), W.w / 2, W.h / 2, [0, Math.cos(0.07), Math.sin(0.07)]); }
+  let floor = null, conf = 0, found = { walls: [], counters: [] };
   try {
     if (!SAM.ready) {
-      SAM.onProgress = (pr) => busy('Loading room detection', `One-time download · ${fmt(pr.loaded / 1048576, 0)} of ${fmt(pr.total / 1048576, 0)} MB`, pr.p);
-      busy('Loading room detection', 'One-time download, about 70 MB', SAM.pct().p);
-      await SAM.start();
+      SAM.onProgress = (pr) => { if (tok === photoToken) loader('Preparing the room scanner', `First visit only · ${fmt(pr.loaded / 1048576, 0)} of ${fmt(Math.max(pr.total, 1) / 1048576, 0)} MB`, pr.p); };
+      loader('Preparing the room scanner', 'First visit only, about 55 MB', SAM.pct().p);
+      await withTimeout(SAM.start(), 150000);
     }
-    busy('Finding your floor', 'Mapping the surfaces in your photo. This takes a few seconds.', null);
+    loader('Loading your room', 'Reading the surfaces in your photo', null);
     await nextFrame();
-    await SAM.encode();
-    const fm = await detectFloor((p) => busy('Finding your floor', 'Checking the floor around your furniture…', 0.15 + p * 0.85));
-    if (fm) {
-      exclusive(fm);
-      W.cam = fitPitchToFloor(W.cam, fm);
-      const s = newSurface('floor', fm, floorH(W.cam));
-      setProduct(s, byIdAny(S.lastFloor) || byId('calacatta-bianco'), true);
-      S.sel = s.id; S.undo = []; updUndo();
-      toast('Floor found. Missed a patch? Shift-click it to add it. Click a wall to tile it too.', 6500);
-    } else {
-      toast('Click the floor or a wall to select it.', 5200);
-    }
+    await withTimeout(SAM.encode(), 90000);
+    if (tok !== photoToken) return;
+    loader(false); scan(true, 'Scanning floors');
+    const fm = await withTimeout(detectFloor((p) => scan(true, `Scanning floors · ${Math.round(p * 100)}%`)), 90000);
+    if (fm) { const st = maskStats(fm); conf = st.frac >= 0.08 && st.bottom >= 0.3 && st.wfrac >= 0.5 ? 2 : st.frac >= 0.02 && st.bottom >= 0.05 && st.cy > 0.5 ? 1 : 0; if (conf) floor = fm; }
+    if (floor) { exclusive(floor); try { W.cam = fitPitchToFloor(W.cam, floor); } catch (e) { /* keep */ } }
+    if (tok !== photoToken) return;
+    found = await withTimeout(detectSurfaces(floor, (p) => scan(true, p < 0.6 ? `Scanning walls · ${Math.round(p / 0.6 * 100)}%` : `Scanning countertops · ${Math.round((p - 0.6) / 0.4 * 100)}%`)), 120000);
   } catch (e) {
-    console.warn(e);
-    toast('Automatic detection is not available on this device. Use Outline to mark the floor by its corners.', 6500);
-    setTool('outline');
+    console.warn('[visualizer] automatic detection skipped', e);
+    if (!SAM.encoded) retryAiInBackground(tok);
   }
-  busy(false);
-  renderRight(); renderCatalogState(); setHint(); draw();
+  if (tok !== photoToken) return;
+  loader(false); scan(false);
+  if (floor) newSurface('floor', floor, geomFor('floor', floor));
+  for (const wm of found.walls) {
+    exclusive(wm); if (maskStats(wm).frac < 0.02) continue;
+    const parts = splitWallMask(wm, W.cam);
+    for (const m of parts) if (maskStats(m).frac > 0.01) newSurface('wall', m, geomFor('wall', m));
+  }
+  for (const c of found.counters) {
+    exclusive(c.mask); if (maskStats(c.mask).frac < 0.003) continue;
+    const s = newSurface('counter', c.mask, geomFor('counter', c.mask, c.height)); s.height = c.height;
+  }
+  S.undo = []; updUndo();
+  revealSurfaces();
+  const n = S.surfaces.length;
+  if (!floor) Guide.show('tapFloor');
+  else if (conf === 1) { setSelection('floor', [floorS().id]); Guide.show('confirmFloor'); }
+  else toast(`Found ${[['floor', floorS() ? 1 : 0], ['wall', ofKind('wall').length], ['counter', ofKind('counter').length]].filter((x) => x[1]).map(([k, c]) => c + ' ' + (c > 1 ? KINDS[k] : KIND[k].toLowerCase())).join(', ')}. Click one to choose a product.`, 5200);
+  if (!n) Guide.show('tapFloor');
+  renderAll();
+}
+
+/* ---------------------------------------------------------------- guide */
+const Guide = {
+  step: null,
+  show(step) {
+    const tap = isTouch() ? 'Tap' : 'Click';
+    const D = {
+      tapFloor: { t: `${tap} your floor`, p: `${tap} the floor, a wall or a countertop in your photo and we'll mark it.`, tool: 'select',
+        b: [['Draw it instead', () => Guide.show('drawFloor')], ['Close', () => Guide.hide()]] },
+      drawFloor: { t: 'Mark the area', p: `${tap} around its edge. ${tap} the first point again to finish.`, tool: 'outline',
+        b: [['Done', () => finishOutline(false), true], ['Start over', () => { S.outline = []; draw(); }]] },
+      confirmFloor: { t: 'Is this your floor?', p: 'Check the outlined area in your photo.', tool: 'select',
+        b: [['Looks right', () => { Guide.hide(); }, true], ['Fix it', () => Guide.fixFloor()]] }
+    }[step];
+    if (!D) return;
+    this.step = step;
+    $('#coachT').textContent = D.t; $('#coachP').textContent = D.p;
+    const box = $('#coachB'); box.textContent = '';
+    for (const [label, fn, primary] of D.b) { const b = document.createElement('button'); b.className = 'btn sm' + (primary ? ' solid' : ''); b.type = 'button'; b.textContent = label; b.addEventListener('click', fn); box.append(b); }
+    if (D.tool && S.tool !== D.tool) setTool(D.tool, true);
+    $('#coach').classList.add('show'); renderSelBar(); setHint();
+  },
+  hide() { if (!this.step) return; this.step = null; $('#coach').classList.remove('show'); renderSelBar(); setHint(); },
+  fixFloor() {
+    const f = floorS();
+    if (f) { pushUndo(); GL.freeSurface(f); S.surfaces = S.surfaces.filter((x) => x !== f); S.sel.delete(f.id); renderAll(); }
+    Guide.show('tapFloor');
+  }
+};
+async function guidedTap(x, y) {
+  let m = null, lv = null;
+  try {
+    if (!SAM.encoded && SAM.loading && !SAM.failed) { loader('Getting your photo ready', 'Almost there', null); await waitFor(() => SAM.encoded || SAM.failed, 45000); loader(false); }
+    if (SAM.encoded) {
+      const r = await SAM.decode([[x, y, 1]]), order = levelOrder(r); let best = null;
+      const below = y / W.h > 0.55;
+      order.forEach((k, li) => {
+        const lg = k === r.pick ? r.mask : upLow(r.low, k), st = maskStats(binMask(lg)); if (st.frac < 0.004) return;
+        const sc = below ? st.frac + st.bottom * 1.2 + (st.top > 0.1 ? 0.3 : -0.8) : st.frac - st.bottom * 0.6;
+        if (!best || sc > best.sc) best = { sc, lg, li };
+      });
+      if (best) { m = logitsToMask(best.lg, true); lv = order.length > 1 ? { low: r.low, pick: r.pick, mask: r.mask, order, li: best.li } : null; }
+    }
+  } catch (e) { m = null; }
+  loader(false);
+  if (!m) m = regionGrow(x, y, null);
+  const s = m ? addRegion(m, { lv }) : null;
+  if (!s) { Guide.show('drawFloor'); return; }
+  Guide.hide();
 }
 
 /* ---------------------------------------------------------------- tools */
-function setTool(t) {
+function setTool(t, fromGuide) {
+  if (!fromGuide && Guide.step && t !== 'select') Guide.hide();
   if (t === S.tool && t === 'compare') t = 'select';
   S.tool = t; S.outline = [];
-  $$('.tool').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
-  $('#brushUi').classList.toggle('show', t === 'add' || t === 'erase');
-  if (t !== 'select') { hoverTint = null; hoverSurf = null; }
-  if ((t === 'add' || t === 'erase' || t === 'persp') && !selS()) toast('Select a surface first.');
+  $('#compare').classList.toggle('on', t === 'compare');
+  if (t !== 'select') { hoverTint = null; hoverSurf = null; tip(null); }
+  if ((t === 'add' || t === 'erase' || t === 'persp') && !selS()) toast('Select a floor, wall or countertop first.');
   ov.style.cursor = t === 'select' ? 'pointer' : t === 'compare' ? 'ew-resize' : t === 'persp' ? 'default' : 'crosshair';
-  setHint(); draw();
+  renderSelBar(); renderBar(); setHint(); draw();
 }
 function setHint() {
-  const touch = matchMedia('(pointer: coarse)').matches, where = matchMedia('(max-width: 1240px)').matches ? 'from the Tiles tab' : 'on the left';
+  const tap = isTouch() ? 'Tap' : 'Click';
   const H = {
-    select: S.source === 'photo' ? (touch ? 'Tap a floor or wall to tile it · Use Smaller / Larger if the area is off' : 'Hover a surface · <kbd>Scroll</kbd> to grow or shrink · Click to tile · <kbd>Shift</kbd>-click adds more') : (touch ? 'Tap a surface to select it, then pick a tile ' + where : 'Click a surface to select it, then pick a tile ' + where),
-    add: 'Paint over areas the tiles should cover',
-    erase: 'Paint over furniture or edges to remove tiles there',
-    outline: touch ? 'Tap the corners of the area · Tap the first point to finish' : 'Click the corners of the area · Click the first point or press <kbd>Enter</kbd> to finish',
-    persp: 'Drag the corners until the grid follows the floor or wall · Drag inside to shift the tiles',
+    select: S.surfaces.length ? (isTouch() ? 'Tap a floor, wall or countertop to choose a product' : 'Hover the photo · Click a surface to choose a product · <kbd>Shift</kbd>-click adds an area') : `${tap} a surface in your photo`,
+    add: 'Paint over areas the product should cover · <kbd>Esc</kbd> when done', erase: 'Paint over furniture or edges to clear them · <kbd>Esc</kbd> when done',
+    outline: `${tap} the corners of the area · ${tap} the first point to finish`,
+    persp: 'Drag the corners until the grid follows the surface · Drag inside to shift the pattern',
     compare: 'Drag to compare before and after'
   };
-  $('#hint').innerHTML = H[S.tool] || '';
+  const h = $('#hint'); h.innerHTML = Guide.step ? '' : (H[S.tool] || ''); h.style.display = Guide.step ? 'none' : '';
 }
-const brushR = () => +$('#brushSize').value * (W.w / Math.max(dispW, 1)) * 0.5;
-function evPt(e) { const r = ov.getBoundingClientRect(); const sx = e.clientX - r.left, sy = e.clientY - r.top; return { sx, sy, x: sx / dispW * W.w, y: sy / dispH * W.h }; }
+const brushR = () => 36 * (W.w / Math.max(dispW, 1)) * 0.5 / S.zoom;
+function evPt(e) { const r = ov.getBoundingClientRect(); const sx = (e.clientX - r.left) / r.width * dispW, sy = (e.clientY - r.top) / r.height * dispH; return { sx, sy, x: sx / dispW * W.w, y: sy / dispH * W.h }; }
 function surfaceAt(x, y) {
   const i = Math.floor(clamp(y, 0, W.h - 1)) * W.w + Math.floor(clamp(x, 0, W.w - 1));
   for (let k = S.surfaces.length - 1; k >= 0; k--) if (S.surfaces[k].mask[i] > 127) return S.surfaces[k];
   return null;
 }
-function setHov(label) { $('#hov').textContent = label; }
+function tip(e, title, sub) {
+  const t = $('#tip');
+  if (!e) { t.classList.remove('show'); return; }
+  const r = $('#stage').getBoundingClientRect();
+  t.innerHTML = esc(title) + (sub ? `<small>${esc(sub)}</small>` : '');
+  let x = e.clientX - r.left, y = e.clientY - r.top;
+  if (x > r.width - 200) x -= 200; if (y > r.height - 70) y -= 60;
+  t.style.left = x + 'px'; t.style.top = y + 'px'; t.classList.add('show');
+}
+let lastMove = null;
 const UI = {
   setHoverMask(h) {
     if (S.tool !== 'select' || hoverSurf || !pointer || surfaceAt(h.x, h.y)) return;
-    if (h.count < 50) { hoverTint = null; setHov('none'); draw(); return; }
-    hoverTint = tintFrom(h.mask); setHov(h.n > 1 ? `new surface · size ${h.li + 1} of ${h.n}` : 'new surface'); draw();
+    if (h.count < 50) { hoverTint = null; tip(null); draw(); return; }
+    hoverTint = tintFrom(h.mask); if (lastMove) tip(lastMove, 'Add this area', h.n > 1 ? `Click to add · scroll for size ${h.li + 1} of ${h.n}` : 'Click to add'); draw();
   }
 };
 let drag = null;
@@ -1464,34 +2024,54 @@ function strokeTo(x, y, add) {
   s.v++; draw();
 }
 function finishOutline(extend) {
-  if (S.outline.length < 3) { S.outline = []; draw(); return; }
+  if (S.outline.length < 3) { if (!Guide.step) S.outline = []; draw(); return; }
   const c = document.createElement('canvas'); c.width = W.w; c.height = W.h; const ctx = c.getContext('2d');
   ctx.fillStyle = '#fff'; ctx.beginPath(); S.outline.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fill();
   const d = ctx.getImageData(0, 0, W.w, W.h).data, m = new Uint8Array(W.w * W.h);
   for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3];
   S.outline = [];
+  if (Guide.step === 'drawFloor') {
+    const f = addRegion(m);
+    if (f) { Guide.hide(); setTool('select'); }
+    draw(); return;
+  }
   const s = selS();
-  if (extend && s) { pushUndo(); exclusive(m, s); for (let i = 0; i < m.length; i++) s.mask[i] = Math.max(s.mask[i], m[i]); refreshSurface(s); renderRight(); draw(); }
-  else addRegion(m);
+  if (extend && s) { pushUndo(); exclusive(m, s); for (let i = 0; i < m.length; i++) s.mask[i] = Math.max(s.mask[i], m[i]); refreshSurface(s); renderBar(); draw(); }
+  else { addRegion(m); setTool('select'); }
   draw();
 }
-async function clickSelect(x, y, e) {
+async function clickSelect(x, y, e, sx, sy) {
+  const mk = markerAt(sx, sy);
+  if (mk) { toggleSel(mk); return; }
   const hit = surfaceAt(x, y);
   const hoverWas = Hover.last; Hover.clear();
   const s = selS();
-  if (hit && !(e.shiftKey || e.altKey)) { selectSurface(hit.id); return; }
-  if (S.source !== 'photo') { if (!hit) toast('Use your own photo to pick other surfaces.'); return; }
-  if (!SAM.encoded) { toast(SAM.failed ? 'Use Outline or Paint to mark areas on this device.' : 'Still analysing the photo…'); return; }
+  if (S.source === 'photo' && Guide.step === 'tapFloor' && !hit) { await guidedTap(x, y); return; }
+  if (hit && !(e.shiftKey || e.altKey)) {
+    if (Guide.step === 'tapFloor') Guide.hide();
+    if (S.selKind === hit.kind && ofKind(hit.kind).length > 1) toggleSel(hit);
+    else selectAllOf(hit.kind);
+    return;
+  }
+  if (S.source !== 'photo') { if (!hit) toast('Demo rooms come with their surfaces marked. Use “Change room” to try your own photo.'); return; }
+  if (!SAM.encoded) {
+    if (SAM.loading && !SAM.failed) { loader('Getting your photo ready', 'Almost there', null); await waitFor(() => SAM.encoded || SAM.failed, 45000); loader(false); }
+    if (!SAM.encoded) {
+      const g = regionGrow(x, y, null); if (!g) return;
+      if ((e.shiftKey || e.altKey) && s) { pushUndo(); if (e.altKey) { for (let i = 0; i < g.length; i++) s.mask[i] = Math.min(s.mask[i], 255 - g[i]); } else { exclusive(g, s); for (let i = 0; i < g.length; i++) s.mask[i] = Math.max(s.mask[i], g[i]); } refreshSurface(s); renderBar(); draw(); return; }
+      addRegion(g); return;
+    }
+  }
   let hv = hoverWas && Math.hypot(hoverWas.x - x, hoverWas.y - y) < 4 ? hoverWas : null;
-  if (!hv) { const r = await SAM.decode([[x, y, 1]]); const order = levelOrder(r); hv = { r, order, li: Math.max(0, order.indexOf(r.pick)), logits: r.mask }; }
-  const logits = hv.logits;
-  const m = logitsToMask(logits, true);
-  hoverTint = null;
+  try { if (!hv) { const r = await SAM.decode([[x, y, 1]]); const order = levelOrder(r); hv = { r, order, li: Math.max(0, order.indexOf(r.pick)), logits: r.mask }; } }
+  catch (err) { const g = regionGrow(x, y, null); if (g) addRegion(g); return; }
+  const m = logitsToMask(hv.logits, true);
+  hoverTint = null; tip(null);
   if ((e.shiftKey || e.altKey) && s) {
     pushUndo();
     if (e.altKey) { for (let i = 0; i < m.length; i++) s.mask[i] = Math.min(s.mask[i], 255 - m[i]); }
     else { exclusive(m, s); for (let i = 0; i < m.length; i++) s.mask[i] = Math.max(s.mask[i], m[i]); }
-    refreshSurface(s); renderRight(); draw(); return;
+    refreshSurface(s); renderBar(); draw(); return;
   }
   addRegion(m, { lv: hv.order.length > 1 ? { low: hv.r.low, pick: hv.r.pick, mask: hv.r.mask, order: hv.order, li: hv.li } : null });
 }
@@ -1500,32 +2080,34 @@ function setLevel(s, d) {
   const li = clamp(lv.li + d, 0, lv.order.length - 1); if (li === lv.li) return;
   pushUndo(); lv.li = li;
   const k = lv.order[li], m = logitsToMask(k === lv.pick ? lv.mask : upLow(lv.low, k), true);
-  exclusive(m, s); s.mask = m; if (S.source === 'photo') s.H = geomFor(s.kind, m);
-  refreshSurface(s); renderRight(); draw();
+  exclusive(m, s); s.mask = m; if (S.source === 'photo') s.H = geomFor(s.kind, m, s.height);
+  refreshSurface(s); openPop('area'); draw();
 }
 function bindStage() {
   ov.addEventListener('pointerdown', (e) => {
     if (!W.w) return; const p = evPt(e); pointer = [p.sx, p.sy];
-    ov.setPointerCapture(e.pointerId);
+    ov.setPointerCapture(e.pointerId); closePop(); $('#menu').classList.remove('show');
     if (S.tool === 'compare') { drag = { t: 'split' }; S.split = clamp(p.sx / dispW, 0, 1); draw(); return; }
-    if (S.tool === 'add' || S.tool === 'erase') { if (!selS()) { toast('Select a surface first.'); return; } pushUndo(); drag = { t: 'brush', last: [p.x, p.y] }; paint(p.x, p.y, S.tool === 'add'); strokeTo(p.x, p.y, S.tool === 'add'); return; }
+    if (S.tool === 'add' || S.tool === 'erase') { if (!selS()) { toast('Select a surface first, then paint.'); return; } pushUndo(); drag = { t: 'brush', last: [p.x, p.y] }; paint(p.x, p.y, S.tool === 'add'); strokeTo(p.x, p.y, S.tool === 'add'); return; }
     if (S.tool === 'persp') {
       const s = selS(); if (!s) return; if (!s.hq) s.hq = handleQuad(s); if (!s.hq) return;
       const q = s.hq.quad.map((c) => toScreen(c[0], c[1]));
-      const hit = q.findIndex((c) => Math.hypot(c[0] - p.sx, c[1] - p.sy) < (e.pointerType === 'touch' ? 26 : 16));
+      const hit = q.findIndex((c) => Math.hypot(c[0] - p.sx, c[1] - p.sy) < (e.pointerType === 'touch' ? 26 : 16) / S.zoom);
       pushUndo();
       if (hit >= 0) drag = { t: 'corner', i: hit };
       else { const G = M3.inv(s.H); const a = M3.ap(G, p.x, p.y); drag = { t: 'shift', start: a, orig: s.orig.slice() }; }
       return;
     }
     if (S.tool === 'outline') {
-      if (S.outline.length >= 3) { const f = toScreen(S.outline[0][0], S.outline[0][1]); if (Math.hypot(f[0] - p.sx, f[1] - p.sy) < 14) { finishOutline(e.shiftKey); return; } }
+      if (S.outline.length >= 3) { const f = toScreen(S.outline[0][0], S.outline[0][1]); if (Math.hypot(f[0] - p.sx, f[1] - p.sy) < 14 / S.zoom) { finishOutline(e.shiftKey); return; } }
       S.outline.push([p.x, p.y]); draw(); return;
     }
-    if (S.tool === 'select') { drag = { t: 'click', x: p.x, y: p.y, e: { shiftKey: e.shiftKey, altKey: e.altKey } }; }
+    if (S.tool === 'select') drag = { t: 'click', x: p.x, y: p.y, sx: p.sx, sy: p.sy, cx: e.clientX, cy: e.clientY, pan0: S.pan.slice(), e: { shiftKey: e.shiftKey, altKey: e.altKey } };
   });
   ov.addEventListener('pointermove', (e) => {
-    if (!W.w) return; const p = evPt(e); pointer = [p.sx, p.sy];
+    if (!W.w) return; const p = evPt(e); pointer = [p.sx, p.sy]; lastMove = { clientX: e.clientX, clientY: e.clientY };
+    if (drag && drag.t === 'click' && S.zoom > 1 && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) > 6) drag.t = 'pan';
+    if (drag && drag.t === 'pan') { S.pan = [drag.pan0[0] + e.clientX - drag.cx, drag.pan0[1] + e.clientY - drag.cy]; applyZoom(); return; }
     if (drag && drag.t === 'split') { S.split = clamp(p.sx / dispW, 0, 1); draw(); return; }
     if (drag && drag.t === 'brush') { strokeTo(p.x, p.y, S.tool === 'add'); return; }
     if (drag && drag.t === 'corner') {
@@ -1540,176 +2122,313 @@ function bindStage() {
       const c = Math.cos(s.ang * Math.PI / 180), sn = Math.sin(s.ang * Math.PI / 180);
       s.orig = [drag.orig[0] - (c * du + sn * dv), drag.orig[1] - (-sn * du + c * dv)]; draw(); return;
     }
-    if (S.tool === 'select' && e.pointerType !== 'touch') {
+    if (S.tool === 'select' && e.pointerType !== 'touch' && !drag) {
+      const mk = markerAt(p.sx, p.sy);
+      if (mk) { tip(e, KIND[mk.kind], S.sel.has(mk.id) ? 'Click to deselect' : 'Click to select'); ov.style.cursor = 'pointer'; return; }
       const hit = surfaceAt(p.x, p.y);
-      if (hit) { if (hoverSurf !== hit) { hoverSurf = hit; hoverTint = tintFrom(hit.mask); setHov(hit.name); draw(); } }
-      else {
-        if (hoverSurf) { hoverSurf = null; hoverTint = null; setHov('none'); draw(); }
-        if (S.source === 'photo' && SAM.encoded) Hover.request(p.x, p.y); else setHov('none');
+      if (hit) {
+        const pr = prodOf(hit);
+        tip(e, KIND[hit.kind], pr ? pr.name : 'Click to choose a product');
+        if (hoverSurf !== hit) { hoverSurf = hit; hoverTint = S.sel.has(hit.id) ? null : tintFrom(hit.mask); draw(); }
+      } else {
+        if (hoverSurf) { hoverSurf = null; hoverTint = null; draw(); }
+        if (S.source === 'photo' && SAM.encoded) { Hover.request(p.x, p.y); if (!hoverTint) tip(null); else tip(e, 'Add this area', 'Click to add'); }
+        else tip(null);
       }
       return;
     }
     if (S.tool !== 'select') draw();
   });
-  const up = async (e) => {
+  const up = async () => {
     const d = drag; drag = null;
     if (!d) return;
-    if (d.t === 'brush') { const s = selS(); refreshSurface(s); for (const o of S.surfaces) if (o !== s) { o.v++; } renderRight(); draw(); }
-    if (d.t === 'corner' || d.t === 'shift') { const s = selS(); surfaceStats(s); renderRight(); draw(); }
-    if (d.t === 'click') await clickSelect(d.x, d.y, d.e);
+    if (d.t === 'brush') { const s = selS(); refreshSurface(s); for (const o of S.surfaces) if (o !== s) o.v++; renderBar(); draw(); }
+    if (d.t === 'corner' || d.t === 'shift') { const s = selS(); surfaceStats(s); draw(); }
+    if (d.t === 'click') await clickSelect(d.x, d.y, d.e, d.sx, d.sy);
   };
   ov.addEventListener('pointerup', up); ov.addEventListener('pointercancel', () => { drag = null; });
-  ov.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; pointer = null; if (S.tool === 'select') { hoverTint = null; hoverSurf = null; Hover.clear(); setHov('none'); } draw(); });
+  ov.addEventListener('pointerleave', (e) => { if (e.pointerType === 'touch') return; pointer = null; tip(null); if (S.tool === 'select') { hoverTint = null; hoverSurf = null; Hover.clear(); } draw(); });
   ov.addEventListener('dblclick', () => { if (S.tool === 'outline') finishOutline(false); });
-  ov.addEventListener('wheel', (e) => { if (S.tool === 'select' && !hoverSurf && Hover.last && Hover.step(e.deltaY < 0 ? 1 : -1)) e.preventDefault(); }, { passive: false });
+  ov.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || e.metaKey) { e.preventDefault(); setZoom(S.zoom * (e.deltaY < 0 ? 1.25 : 0.8)); return; }
+    if (S.tool === 'select' && !hoverSurf && Hover.last && Hover.step(e.deltaY < 0 ? 1 : -1)) e.preventDefault();
+  }, { passive: false });
 }
 
-/* ---------------------------------------------------------------- catalogue UI */
+/* ---------------------------------------------------------------- sidebar */
 const thumbs = new Map();
-function thumbFor(p) {
-  if (thumbs.has(p.id)) return thumbs.get(p.id);
-  const c = document.createElement('canvas'); GL.thumb(p, c); thumbs.set(p.id, c); return c;
+function thumbFor(p, px = 168) {
+  const k = p.id + ':' + px;
+  if (thumbs.has(k)) return thumbs.get(k);
+  const c = document.createElement('canvas'); GL.thumb(p, c, px); thumbs.set(k, c); return c;
 }
-function filtered() {
+function copyCanvas(src, cls) { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); if (cls) c.className = cls; return c; }
+function matches(p, ignoreCat) {
   const f = S.f, q = f.q.trim().toLowerCase();
-  return allProducts().filter((p) => {
-    if (f.look !== 'all' && p.look !== f.look && !(p.own && f.look === 'all')) return false;
-    if (f.use && !p.use.includes(f.use)) return false;
-    if (f.finish && p.finish !== f.finish) return false;
-    if (f.size && p.size.join('×') !== f.size) return false;
-    if (f.color && p.color !== f.color) return false;
-    if (q && !(`${p.name} ${p.look} ${p.material} ${p.finish} ${p.color} ${p.size.join('x')} ${p.size.join('×')} ${p.use.join(' ')} ${p.out ? 'outdoor' : ''}`.toLowerCase().includes(q))) return false;
-    return true;
-  });
+  if (!ignoreCat && S.cat && !p.use.includes(S.cat)) return false;
+  if (f.color && p.color !== f.color) return false;
+  if (f.finish && p.finish !== f.finish) return false;
+  if (f.material && p.material !== f.material) return false;
+  if (f.brand && p.brand !== f.brand) return false;
+  if (q && !(`${p.name} ${p.brand} ${p.sku || ''} ${p.collection || ''} ${p.material} ${p.finish} ${p.color} ${p.size.join('x')} ${p.use.map((u) => KINDS[u]).join(' ')}`.toLowerCase().includes(q))) return false;
+  return true;
 }
-function renderCatalog() {
-  const grid = $('#grid'); grid.textContent = '';
-  const list = filtered();
-  for (const p of list) {
-    const b = document.createElement('button'); b.className = 'card'; b.dataset.id = p.id; b.type = 'button';
-    b.setAttribute('aria-label', `${p.name}, ${p.sizeLabel}, ${p.finish}`);
-    const span = document.createElement('span'); span.className = 'applied'; span.textContent = 'On surface';
-    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = p.name;
-    const mt = document.createElement('div'); mt.className = 'mt'; mt.textContent = `${p.sizeLabel} · ${p.finish}${p.own ? '' : ' · ' + p.material}`;
-    b.append(thumbFor(p), span, nm, mt);
-    b.addEventListener('click', () => applyProduct(p.id));
-    grid.append(b);
+const HEART = '<svg class="i" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>';
+function card(p) {
+  const b = document.createElement('div'); b.className = 'card'; b.dataset.id = p.id; b.setAttribute('role', 'button'); b.tabIndex = 0;
+  b.setAttribute('aria-label', `${p.brand} ${p.name}, ${p.priceLabel}`);
+  const th = document.createElement('div'); th.className = 'th';
+  th.append(copyCanvas(thumbFor(p)));
+  const on = document.createElement('span'); on.className = 'on-b'; on.textContent = 'Applied';
+  const h = document.createElement('button'); h.type = 'button'; h.className = 'heart' + (S.favs.has(p.id) ? ' on' : ''); h.innerHTML = HEART;
+  h.setAttribute('aria-label', S.favs.has(p.id) ? 'Remove from favourites' : 'Add to favourites'); h.setAttribute('aria-pressed', S.favs.has(p.id));
+  h.addEventListener('click', (e) => { e.stopPropagation(); toggleFav(p.id); });
+  th.append(on, h);
+  const br = document.createElement('div'); br.className = 'br'; br.textContent = p.brand;
+  const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = p.name;
+  const sk = document.createElement('div'); sk.className = 'sku'; sk.textContent = p.sku ? 'SKU ' + p.sku : (p.collection || p.material);
+  const pr = document.createElement('div'); pr.className = 'pr' + (p.price == null ? ' req' : ''); pr.textContent = p.priceLabel;
+  const mo = document.createElement('button'); mo.type = 'button'; mo.className = 'link more'; mo.textContent = 'More details →';
+  mo.addEventListener('click', (e) => { e.stopPropagation(); openDetails(p.id); });
+  b.append(th, br, nm, sk, pr, mo);
+  b.addEventListener('click', () => applyProduct(p.id));
+  b.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === b) applyProduct(p.id); });
+  return b;
+}
+function renderSide() {
+  $$('#sTabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === S.tab));
+  $('#favN').textContent = S.favs.size;
+  const crumb = $('#crumb'), body = $('#sBody'); body.textContent = ''; crumb.textContent = '';
+  const fb = $('#filterBtn'); fb.classList.toggle('on', S.showFilters || !!(S.f.color || S.f.finish || S.f.material || S.f.brand)); fb.setAttribute('aria-expanded', S.showFilters);
+  renderFilters();
+  if (S.tab === 'favs') {
+    crumb.innerHTML = '<b>Favourites</b>';
+    const list = allProducts().filter((p) => S.favs.has(p.id) && matches(p, true));
+    if (!list.length) { body.innerHTML = `<div class="empty">${S.favs.size ? 'No favourites match your search.' : 'Tap the heart on any product to keep it here.'}</div>`; return; }
+    const g = document.createElement('div'); g.className = 'plist'; list.forEach((p) => g.append(card(p))); body.append(g); renderCatalogState(); return;
   }
-  if (!list.length) { const e = document.createElement('div'); e.className = 'empty'; e.textContent = 'No tiles match these filters.'; grid.append(e); }
-  const own = document.createElement('button'); own.className = 'card own'; own.type = 'button';
-  own.innerHTML = '<div class="ph"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Use a tile photo</div><div class="nm">Your own tile</div><div class="mt">Upload any product image</div>';
+  if (!S.cat) {
+    crumb.innerHTML = '<b>Products</b>';
+    if (S.f.q.trim()) {
+      const list = allProducts().filter((p) => matches(p, true));
+      const g = document.createElement('div'); g.className = 'plist'; list.forEach((p) => g.append(card(p)));
+      if (!list.length) g.innerHTML = '<div class="empty">No products match your search.</div>';
+      body.append(g); renderCatalogState(); return;
+    }
+    const intro = document.createElement('p'); intro.className = 's-intro';
+    intro.textContent = S.surfaces.length ? 'Click a surface in your photo, or pick a category.' : 'Pick a category to browse.';
+    const cats = document.createElement('div'); cats.className = 'cats';
+    for (const [k, label] of CATS) {
+      const ps = allProducts().filter((p) => p.use.includes(k)), n = ofKind(k).length;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'cat';
+      const t = document.createElement('div'); t.innerHTML = `<b>${esc(label)}</b><span>${ps.length} products${n ? ` · ${n} in your photo` : ''}</span>`;
+      const ar = document.createElement('span'); ar.innerHTML = '<svg class="i" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>';
+      const c = copyCanvas(thumbFor(ps[0] || PRODUCTS[0])); b.append(c, t, ar);
+      b.addEventListener('click', () => openCat(k));
+      cats.append(b);
+    }
+    body.append(intro, cats);
+    if (S.own.length) { const h = document.createElement('p'); h.className = 's-intro'; h.style.marginTop = '20px'; h.textContent = 'Your product photos'; const g = document.createElement('div'); g.className = 'plist'; S.own.forEach((p) => g.append(card(p))); body.append(h, g); }
+    return;
+  }
+  const back = document.createElement('button'); back.type = 'button'; back.textContent = 'Products'; back.addEventListener('click', () => { S.cat = null; renderSide(); });
+  const sep = document.createElement('span'); sep.textContent = '›';
+  const cur = document.createElement('b'); cur.textContent = CATS.find((c) => c[0] === S.cat)[1];
+  crumb.append(back, sep, cur);
+  const list = allProducts().filter((p) => p.own || matches(p));
+  const g = document.createElement('div'); g.className = 'plist';
+  list.filter((p) => !p.own || matches(p, true)).forEach((p) => g.append(card(p)));
+  if (!g.children.length) g.innerHTML = '<div class="empty">No products match these filters.</div>';
+  const own = document.createElement('button'); own.type = 'button'; own.className = 'link'; own.style.marginTop = '22px'; own.textContent = '+ Try a product photo';
   own.addEventListener('click', () => openModal('mOwn'));
-  grid.append(own);
+  body.append(g, own);
   renderCatalogState();
 }
-function renderCatalogState() { const s = selS(); $$('#grid .card[data-id]').forEach((c) => c.classList.toggle('on', !!s && s.productId === c.dataset.id)); }
-function applyProduct(id) {
-  let s = selS();
-  if (!s) { s = floorS() || S.surfaces[0]; if (!s) { toast(S.source === 'photo' ? 'Click the floor or a wall first.' : 'Pick a room first.'); return; } S.sel = s.id; }
-  const p = byIdAny(id); if (!p) return;
-  pushUndo(); setProduct(s, p); renderRight(); renderCatalogState(); draw();
+function renderFilters() {
+  const box = $('#filters'); box.hidden = !S.showFilters; if (!S.showFilters) return;
+  const pool = allProducts().filter((p) => S.tab === 'favs' || !S.cat || p.use.includes(S.cat));
+  const grp = (key, label, vals, fmtv) => {
+    const vs = vals.filter((v) => pool.some((p) => p[key] === v)); if (vs.length < 2) return '';
+    return `<div class="fl-row"><div class="fl-lbl">${label}</div><button class="chip${!S.f[key] ? ' on' : ''}" data-f="${key}" data-v="">All</button>${vs.map((v) => `<button class="chip${S.f[key] === v ? ' on' : ''}" data-f="${key}" data-v="${esc(v)}">${fmtv ? fmtv(v) : esc(v)}</button>`).join('')}</div>`;
+  };
+  box.innerHTML = grp('color', 'Colour', COLORS.map((c) => c[0]), (v) => `<i style="background:${COLORS.find((c) => c[0] === v)[1]}"></i>${esc(v)}`) + grp('finish', 'Finish', FINISHES) + grp('material', 'Material', MATERIALS) + grp('brand', 'Brand', BRANDS);
 }
-function buildFilters() {
-  $('#looks').innerHTML = LOOKS.map(([k, l]) => `<button class="chip${k === 'all' ? ' on' : ''}" data-look="${k}">${esc(l)}</button>`).join('');
-  $('#colors').innerHTML = `<button class="chip on" data-color="">Any colour</button>` + COLORS.map(([n, c]) => `<button class="chip" data-color="${n}"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};border:1px solid rgba(0,0,0,.15);margin-right:6px;vertical-align:-1px"></span>${n}</button>`).join('');
-  $('#fFinish').innerHTML = '<option value="">Any finish</option>' + FINISHES.map((f) => `<option>${esc(f)}</option>`).join('');
-  $('#fSize').innerHTML = '<option value="">Any size</option>' + SIZES.map((f) => `<option value="${f}">${f} cm</option>`).join('');
-  $('#looks').addEventListener('click', (e) => { const b = e.target.closest('[data-look]'); if (!b) return; S.f.look = b.dataset.look; $$('#looks .chip').forEach((c) => c.classList.toggle('on', c === b)); renderCatalog(); });
-  $('#colors').addEventListener('click', (e) => { const b = e.target.closest('[data-color]'); if (!b) return; S.f.color = b.dataset.color; $$('#colors .chip').forEach((c) => c.classList.toggle('on', c === b)); renderCatalog(); });
-  $('#q').addEventListener('input', (e) => { S.f.q = e.target.value; renderCatalog(); });
-  $('#fUse').addEventListener('change', (e) => { S.f.use = e.target.value; renderCatalog(); });
-  $('#fFinish').addEventListener('change', (e) => { S.f.finish = e.target.value; renderCatalog(); });
-  $('#fSize').addEventListener('change', (e) => { S.f.size = e.target.value; renderCatalog(); });
+function openCat(k) {
+  S.cat = k; S.tab = 'products';
+  if (S.selKind !== k && ofKind(k).length) selectAllOf(k); else renderSide();
+  if (!ofKind(k).length && S.surfaces.length && S.source === 'photo') toast(`Click the ${KIND[k].toLowerCase()} in your photo to mark it.`);
+}
+function renderCatalogState() {
+  const ids = new Set(selected().map((s) => s.productId));
+  $$('#sBody .card[data-id]').forEach((c) => c.classList.toggle('on', ids.has(c.dataset.id)));
+}
+function toggleFav(id) {
+  S.favs.has(id) ? S.favs.delete(id) : S.favs.add(id);
+  Store.set('favs', [...S.favs].filter((x) => !x.startsWith('own-')));
+  $$(`.card[data-id="${CSS.escape(id)}"] .heart`).forEach((h) => { const on = S.favs.has(id); h.classList.toggle('on', on); h.setAttribute('aria-pressed', on); h.setAttribute('aria-label', on ? 'Remove from favourites' : 'Add to favourites'); });
+  $('#favN').textContent = S.favs.size;
+  if (S.tab === 'favs') renderSide();
+  if ($('#mDetails').classList.contains('show') && detailsId === id) openDetails(id);
+}
+function applyProduct(id) {
+  const p = byIdAny(id); if (!p) return;
+  let targets = selected();
+  if (!targets.length) {
+    const k = S.selKind || S.cat || p.use[0];
+    targets = ofKind(k);
+    if (!targets.length) {
+      S.last[k] = id;
+      if (S.source === 'photo') Guide.show('tapFloor'); else toast(`This room has no ${KIND[k].toLowerCase()}. Pick another category.`);
+      return;
+    }
+    setSelection(k, targets.map((s) => s.id));
+  }
+  pushUndo(); targets.forEach((s, i) => setProduct(s, p, i > 0)); renderCatalogState(); renderBar(); draw();
 }
 
-/* ---------------------------------------------------------------- right panel */
-function estimate(s, p) {
-  if (!p || !s.area) return null;
-  const td = tileDims(p); const tileA = td[0] * td[1] / 10000;
-  return { area: s.area, tiles: Math.ceil(s.area / tileA * 1.1) };
-}
-function renderRight() {
-  const r = $('#rScroll'); const s = selS(); const p = prodOf(s);
-  const chips = S.surfaces.map((x) => { const pp = prodOf(x); return `<button class="surf${x.id === S.sel ? ' on' : ''}" data-sid="${x.id}"><i data-thumb="${pp ? esc(pp.id) : ''}"></i>${esc(x.name)}</button>`; }).join('');
-  let h = `<div class="r-sec"><h2>Surfaces</h2><div class="surfs">${chips}<button class="surf add" id="addSurf">+ Add</button></div></div>`;
-  if (!s) {
-    h += `<div class="r-sec"><p class="nosel">${S.surfaces.length ? 'Select a surface to change its tiles and layout.' : (S.source === 'photo' ? 'Click the floor or a wall in your photo to start.' : 'Pick a room to start.')}</p></div>`;
-  } else {
-    const td = p ? tileDims(p) : [60, 60]; const rect = Math.max(...td) / Math.min(...td) >= 1.8;
-    const e = estimate(s, p);
-    h += `<div class="r-sec">
-      <div class="cur">${p ? '<canvas id="curThumb"></canvas>' : '<canvas id="curThumb" style="opacity:.3"></canvas>'}<div>
-        <div class="nm">${p ? esc(p.name) : 'No tile yet'}</div>
-        <div class="mt">${p ? esc(`${p.sizeLabel} · ${p.finish} · ${p.material}`) : 'Pick one from the tiles list'}</div>
-        ${p && !p.own ? `<a href="${p.url}" target="_blank" rel="noopener">See the range on nabinaceramic.com</a>` : ''}
-      </div></div>
-      ${s.lv ? `<div class="row"><span class="lbl">Selected area</span><output>size ${s.lv.li + 1} of ${s.lv.order.length}</output></div><div class="seg" role="group" aria-label="Selected area"><button data-lvl="-1" ${s.lv.li === 0 ? 'disabled' : ''}>Smaller</button><button data-lvl="1" ${s.lv.li === s.lv.order.length - 1 ? 'disabled' : ''}>Larger</button></div>` : ''}
-      <div class="seg" role="group" aria-label="Surface type"><button data-kind="floor" class="${s.kind === 'floor' ? 'on' : ''}">Floor</button><button data-kind="wall" class="${s.kind === 'wall' ? 'on' : ''}">Wall</button></div>
-    </div>
-    <div class="r-sec"><h2>Layout</h2>
-      <div class="seg g2" role="group" aria-label="Pattern">${PATTERNS.map(([v, l]) => `<button data-pat="${v}" class="${s.pat === v ? 'on' : ''}" ${v === 3 && !rect ? 'disabled title="Herringbone needs rectangular tiles"' : ''}>${l}</button>`).join('')}</div>
-      <div class="row"><span class="lbl">Rotation</span><output>${Math.round(s.ang)}°</output><input type="range" min="-90" max="90" step="1" value="${s.ang}" data-k="ang" aria-label="Rotation"></div>
-      <div class="row"><span class="lbl">Grout joint</span><output>${fmt(s.grout * 10, 1)} mm</output><input type="range" min="0" max="1" step="0.05" value="${s.grout}" data-k="grout" aria-label="Grout joint width"></div>
-      <div class="sw" role="group" aria-label="Grout colour">${GROUTS.map(([c, n]) => `<button style="background:${c}" title="${n}" aria-label="${n} grout" data-gc="${c}" class="${s.groutColor.toLowerCase() === c ? 'on' : ''}"></button>`).join('')}</div>
-    </div>
-    <div class="r-sec"><h2>Fine-tune</h2>
-      <div class="row"><span class="lbl">Tile scale</span><output>${Math.round(s.scale * 100)}%</output><input type="range" min="0.5" max="2" step="0.01" value="${s.scale}" data-k="scale" aria-label="Tile scale"></div>
-      <div class="row"><span class="lbl">Room lighting</span><output>${Math.round(s.light * 100)}%</output><input type="range" min="0" max="1" step="0.01" value="${s.light}" data-k="light" aria-label="Room lighting"></div>
-      <div class="row"><span class="lbl">Shadow detail</span><output>${Math.round(s.detail * 100)}%</output><input type="range" min="0" max="1" step="0.01" value="${s.detail}" data-k="detail" aria-label="Shadow detail"></div>
-      ${s.kind === 'floor' ? `<div class="row"><span class="lbl">Reflections</span><output>${p && p.gloss > 0.2 ? Math.round(s.refl * 100) + '%' : 'Matt tile'}</output><input type="range" min="0" max="1.5" step="0.01" value="${s.refl}" data-k="refl" aria-label="Reflections" ${p && p.gloss > 0.2 ? '' : 'disabled'}></div>` : ''}
-      <div class="acts"><button class="btn" data-act="persp"><svg class="i" viewBox="0 0 24 24"><path d="M6 20 9 4h6l3 16z"/></svg>Perspective</button><button class="btn" data-act="erase"><svg class="i" viewBox="0 0 24 24"><path d="M22 21H7"/><path d="m7 21-4-4 10-10 6 6-8 8"/></svg>Edges</button><button class="btn" data-act="reauto">Auto-fit</button><button class="btn danger" data-act="del">Remove</button></div>
-    </div>
-    <div class="r-sec"><h2>Estimate</h2>
-      ${e ? `<div class="est"><div><b>${fmt(e.area, 1)} m²</b><span>visible ${s.kind}</span></div><div><b>${e.tiles}</b><span>tiles incl. 10% cuts</span></div><small>From the photo, so areas hidden behind furniture aren't counted. Measure on site before ordering.</small></div>` : '<p class="nosel">Pick a tile to see quantities.</p>'}
-    </div>`;
+/* ---------------------------------------------------------------- bottom bar */
+const IC = {
+  layout: '<svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg>',
+  rotate: '<svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
+  grout: '<svg class="i" viewBox="0 0 24 24"><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>',
+  scale: '<svg class="i" viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>',
+  light: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  refl: '<svg class="i" viewBox="0 0 24 24"><path d="M3 12h18"/><path d="M7 9l5-6 5 6z"/><path d="M7 15l5 6 5-6z" opacity=".45"/></svg>',
+  area: '<svg class="i" viewBox="0 0 24 24"><path d="M4 18 8 5l9 3 3 11z"/><circle cx="4" cy="18" r="1.5"/><circle cx="8" cy="5" r="1.5"/><circle cx="17" cy="8" r="1.5"/><circle cx="20" cy="19" r="1.5"/></svg>',
+  remove: '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'
+};
+function renderBar() {
+  const sel = selected(), s = sel[0], p = prodOf(s);
+  const chip = $('#pchip'); chip.textContent = '';
+  const prods = [...new Set(sel.map((x) => x.productId))];
+  if (!s) { chip.className = 'pchip none'; chip.textContent = S.surfaces.length ? 'Select a floor, wall or countertop' : 'Mark a surface to start'; chip.disabled = true; }
+  else if (!p || prods.length > 1) { chip.className = 'pchip none'; chip.disabled = true; chip.textContent = prods.length > 1 ? `${sel.length} ${KINDS[s.kind]} · mixed products` : `${sel.length > 1 ? sel.length + ' ' + KINDS[s.kind] : KIND[s.kind]} · pick a product on the left`; }
+  else {
+    chip.className = 'pchip'; chip.disabled = false;
+    const t = document.createElement('div'); t.className = 't';
+    t.innerHTML = `<small>${esc(p.brand)}${sel.length > 1 ? ` · ${sel.length} ${KINDS[s.kind]}` : ''}</small><b>${esc(p.name)}</b><span>${esc(p.sku ? 'SKU ' + p.sku + ' · ' : '')}${esc(p.priceLabel)}</span><u>Product details</u>`;
+    chip.append(copyCanvas(thumbFor(p)), t);
   }
-  h += `<div class="cta"><button class="btn primary" id="ctaShare">Get a quote for this design</button><button class="btn" id="ctaSave">Save image</button><p>WhatsApp +974 4497 9000 · Free delivery in Qatar on orders over 500 QAR</p></div>`;
-  r.innerHTML = h;
-  if (s) { const c = $('#curThumb'); if (p) { const t = thumbFor(p); c.width = t.width; c.height = t.height; c.getContext('2d').drawImage(t, 0, 0); } }
-  $$('[data-thumb]', r).forEach((i) => { const pp = byIdAny(i.dataset.thumb); if (pp) i.style.backgroundImage = `url(${thumbFor(pp).toDataURL('image/jpeg', 0.7)})`; });
-  $$('[data-sid]', r).forEach((b) => b.addEventListener('click', () => selectSurface(+b.dataset.sid)));
-  $('#addSurf').addEventListener('click', () => { if (S.source === 'photo') { setTool('select'); toast(SAM.encoded ? 'Hover a floor or wall and click it.' : 'Use Outline to draw around the area.'); } else { setTool('outline'); } });
-  $('#ctaShare').addEventListener('click', openShare); $('#ctaSave').addEventListener('click', saveImage);
-  if (!s) return;
-  $$('[data-kind]', r).forEach((b) => b.addEventListener('click', () => {
-    if (s.kind === b.dataset.kind) return; pushUndo(); s.kind = b.dataset.kind;
-    if (S.source === 'photo' || !s.H0) { s.H0 = s.H0 || s.H; s.H = geomFor(s.kind, s.mask); }
-    refreshSurface(s); renderRight(); draw();
-  }));
-  $$('[data-lvl]', r).forEach((b) => b.addEventListener('click', () => setLevel(s, +b.dataset.lvl)));
-  $$('[data-pat]', r).forEach((b) => b.addEventListener('click', () => { pushUndo(); s.pat = +b.dataset.pat; renderRight(); draw(); }));
-  $$('[data-gc]', r).forEach((b) => b.addEventListener('click', () => { pushUndo(); s.groutColor = b.dataset.gc; renderRight(); draw(); }));
-  $$('input[data-k]', r).forEach((inp) => {
-    let pushed = false;
-    inp.addEventListener('input', () => {
+  const C = $('#ctrls'); C.textContent = '';
+  const has = !!s, prod = !!p, tiles = prod && !p.cont;
+  const items = [
+    ['layout', 'Layout', tiles], ['rotate', 'Rotate', prod], ['grout', 'Grout', tiles], ['scale', 'Scale', prod],
+    ['light', 'Lighting', prod], ['refl', 'Reflections', prod && s.kind !== 'wall' && p.gloss > 0.2], ['area', 'Area', has], ['remove', 'Remove', has]
+  ];
+  for (const [k, label, on] of items) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'ctl' + (k === 'remove' ? ' danger' : '') + (S.pop === k ? ' on' : ''); b.dataset.pop = k; b.disabled = !on;
+    b.innerHTML = IC[k] + esc(label); b.addEventListener('click', () => (S.pop === k ? closePop() : openPop(k)));
+    C.append(b);
+  }
+}
+function closePop() { S.pop = null; $('#pop').classList.remove('show'); $$('#ctrls .ctl').forEach((b) => b.classList.remove('on')); }
+function numRow(k, label, min, max, step, unit, toUi, fromUi) {
+  const s = selS(), v = toUi(s[k]);
+  return `<div class="row"><label for="r_${k}">${label}</label><div class="num"><input type="number" id="n_${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${+v.toFixed(2)}"><span>${unit}</span></div><input type="range" id="r_${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${v}"></div>`;
+}
+const CONV = {
+  ang: [(v) => v, (v) => v], grout: [(v) => v * 10, (v) => v / 10], depth: [(v) => v * 100, (v) => v / 100], scale: [(v) => v * 100, (v) => v / 100],
+  light: [(v) => v * 100, (v) => v / 100], detail: [(v) => v * 100, (v) => v / 100], bright: [(v) => v * 100, (v) => v / 100], refl: [(v) => v * 100, (v) => v / 100]
+};
+function openPop(k) {
+  const sel = selected(), s = sel[0]; if (!s) return; const p = prodOf(s);
+  S.pop = k; const pop = $('#pop');
+  $$('#ctrls .ctl').forEach((b) => b.classList.toggle('on', b.dataset.pop === k));
+  const head = (t) => `<h4>${t}<button type="button" data-close-pop aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></h4>`;
+  const R = (key, label, min, max, step, unit) => numRow(key, label, min, max, step, unit, CONV[key][0], CONV[key][1]);
+  const td = p ? tileDims(p) : [60, 60], rect = Math.max(...td) / Math.min(...td) >= 1.8;
+  let h = '';
+  if (k === 'layout') h = head('Layout') + `<div class="seg g2">${PATTERNS.map(([v, l]) => `<button type="button" data-pat="${v}" class="${s.pat === v ? 'on' : ''}" ${v === 3 && !rect ? 'disabled title="Herringbone needs rectangular tiles"' : ''}>${l}</button>`).join('')}</div><p class="note">Drag inside the surface with “Adjust perspective” to move where the first tile starts.</p><div class="acts"><button class="btn sm" type="button" data-act="center">Reset start point</button></div>`;
+  if (k === 'rotate') h = head('Rotation') + R('ang', 'Angle', -180, 180, 1, '°') + `<div class="acts">${[0, 45, 90, -45].map((a) => `<button class="btn sm" type="button" data-ang="${a}">${a}°</button>`).join('')}</div>`;
+  if (k === 'grout') h = head('Grout') + R('grout', 'Joint width', 0, 10, 0.5, 'mm') + R('depth', 'Joint depth', 0, 100, 1, '%') + `<div class="row" style="margin-bottom:6px"><label>Colour</label></div><div class="swatches">${GROUTS.map(([c, n]) => `<button type="button" style="background:${c}" title="${n}" aria-label="${n} grout" data-gc="${c}" class="${s.groutColor.toLowerCase() === c ? 'on' : ''}"></button>`).join('')}<input type="color" id="gcPick" value="${s.groutColor}" aria-label="Custom grout colour" title="Any colour"></div>`;
+  if (k === 'scale') h = head('Tile scale') + R('scale', 'Scale', 25, 300, 1, '%') + `<p class="note">${p && p.sizeKnown !== false ? `Shown at ${esc(p.sizeLabel)} when the scale is 100%.` : 'Scale is approximate until the exact size is confirmed.'}</p><div class="acts"><button class="btn sm" type="button" data-scale="1">Reset to 100%</button></div>`;
+  if (k === 'light') h = head('Lighting') + R('light', 'Room light on the tiles', 0, 100, 1, '%') + R('detail', 'Shadow detail', 0, 100, 1, '%') + R('bright', 'Brightness', 50, 150, 1, '%');
+  if (k === 'refl') h = head('Reflections') + R('refl', 'Strength', 0, 150, 1, '%') + '<p class="note">Polished and glossy finishes mirror the room. Matt finishes stay flat.</p>';
+  if (k === 'area') h = head(sel.length > 1 ? `${sel.length} ${KINDS[s.kind]}` : s.name) + `<div class="row" style="margin-bottom:6px"><label>This surface is a</label></div><div class="seg">${Object.entries(KIND).map(([kk, l]) => `<button type="button" data-kind="${kk}" class="${s.kind === kk ? 'on' : ''}">${l}</button>`).join('')}</div>`
+    + (s.lv && sel.length === 1 ? `<div class="row" style="margin-bottom:6px"><label>Selected area</label><span style="font-size:12px;color:var(--muted)">size ${s.lv.li + 1} of ${s.lv.order.length}</span></div><div class="seg"><button type="button" data-lvl="-1" ${s.lv.li === 0 ? 'disabled' : ''}>Smaller</button><button type="button" data-lvl="1" ${s.lv.li === s.lv.order.length - 1 ? 'disabled' : ''}>Larger</button></div>` : '')
+    + `<div class="acts"><button class="btn sm" type="button" data-tool="add">Paint more</button><button class="btn sm" type="button" data-tool="erase">Erase</button><button class="btn sm" type="button" data-tool="persp">Perspective</button><button class="btn sm" type="button" data-act="reauto">Auto-fit</button></div>`
+    + estimateHtml(sel);
+  if (k === 'remove') h = head('Remove') + `<div class="acts" style="display:grid"><button class="btn" type="button" data-act="clear" ${p ? '' : 'disabled'}>Remove product</button><button class="btn" type="button" data-act="del" style="color:var(--danger);border-color:var(--danger)">Delete ${sel.length > 1 ? 'these areas' : 'this area'}</button></div>`;
+  pop.innerHTML = h; pop.classList.add('show');
+  const btn = $(`#ctrls [data-pop="${k}"]`), bar = $('#bar').getBoundingClientRect();
+  if (btn) { const r = btn.getBoundingClientRect(); const w = pop.offsetWidth; pop.style.left = clamp(r.left - bar.left + r.width / 2 - w / 2, 8, bar.width - w - 8) + 'px'; }
+  bindPop(pop, k);
+}
+function estimateHtml(sel) {
+  let area = 0, cost = 0, priced = true, any = false;
+  for (const s of sel) { if (!Number.isFinite(s.area) || s.area <= 0.1 || s.area > 400) continue; any = true; area += s.area; const p = prodOf(s); if (p && p.price != null) cost += s.area * 1.1 * p.price; else priced = false; }
+  if (!any) return '';
+  return `<p class="note" style="margin:12px 0 0">About <b>${fmt(area, 1)} m²</b> visible${priced && cost ? ` · ≈ QAR ${Math.round(cost).toLocaleString('en-GB')} incl. 10% cuts` : ''}. Areas behind furniture aren't counted, so measure on site before ordering.</p>`;
+}
+function bindPop(pop, k) {
+  const sel = selected(), s = sel[0];
+  const each = (fn) => sel.forEach(fn);
+  pop.querySelector('[data-close-pop]').addEventListener('click', closePop);
+  $$('[data-pat]', pop).forEach((b) => b.addEventListener('click', () => { pushUndo(); each((x) => { x.pat = +b.dataset.pat; }); openPop(k); draw(); }));
+  $$('[data-ang]', pop).forEach((b) => b.addEventListener('click', () => { pushUndo(); each((x) => { x.ang = +b.dataset.ang; }); openPop(k); draw(); }));
+  $$('[data-scale]', pop).forEach((b) => b.addEventListener('click', () => { pushUndo(); each((x) => { x.scale = 1; }); openPop(k); draw(); }));
+  $$('[data-gc]', pop).forEach((b) => b.addEventListener('click', () => { pushUndo(); each((x) => { x.groutColor = b.dataset.gc; }); openPop(k); draw(); }));
+  const pick = $('#gcPick', pop); if (pick) { let pushed = false; pick.addEventListener('input', () => { if (!pushed) { pushUndo(); pushed = true; } each((x) => { x.groutColor = pick.value; }); $$('[data-gc]', pop).forEach((b) => b.classList.remove('on')); draw(); }); }
+  $$('input[data-k]', pop).forEach((inp) => {
+    let pushed = false; const key = inp.dataset.k, [, from] = CONV[key];
+    const set = (raw) => {
       if (!pushed) { pushUndo(); pushed = true; }
-      const k = inp.dataset.k; let v = +inp.value;
-      if (k === 'ang') { for (const sn of [-90, -45, 0, 45, 90]) if (Math.abs(v - sn) < 3) v = sn; }
-      s[k] = v;
-      const o = inp.parentElement.querySelector('output');
-      o.textContent = k === 'grout' ? fmt(v * 10, 1) + ' mm' : k === 'ang' ? Math.round(v) + '°' : Math.round(v * 100) + '%';
-      if (k === 'detail') { clearTimeout(inp._t); inp._t = setTimeout(() => { computeShade(s); draw(); }, 60); }
+      let v = clamp(+raw, +inp.min, +inp.max); if (!Number.isFinite(v)) return;
+      if (key === 'ang' && inp.type === 'range') for (const sn of [-180, -90, -45, 0, 45, 90, 180]) if (Math.abs(v - sn) < 3) v = sn;
+      each((x) => { x[key] = from(v); });
+      $$(`input[data-k="${key}"]`, pop).forEach((o) => { if (o !== inp) o.value = o.type === 'number' ? +v.toFixed(2) : v; });
+      if (key === 'detail') { clearTimeout(inp._t); inp._t = setTimeout(() => { each((x) => computeShade(x)); draw(); }, 60); }
       draw();
-    });
-    inp.addEventListener('change', () => { pushed = false; if (inp.dataset.k === 'scale') renderRight(); });
+    };
+    inp.addEventListener('input', () => set(inp.value));
+    inp.addEventListener('change', () => { pushed = false; });
   });
-  $$('[data-act]', r).forEach((b) => b.addEventListener('click', () => {
+  $$('[data-kind]', pop).forEach((b) => b.addEventListener('click', () => {
+    const kind = b.dataset.kind; if (s.kind === kind && sel.every((x) => x.kind === kind)) return; pushUndo();
+    each((x) => { x.kind = kind; if (S.source === 'photo' || !x.H0) { x.H0 = x.H0 || x.H; x.H = geomFor(kind, x.mask, x.height); } refreshSurface(x); });
+    setSelection(kind, sel.map((x) => x.id)); openPop('area');
+  }));
+  $$('[data-lvl]', pop).forEach((b) => b.addEventListener('click', () => setLevel(s, +b.dataset.lvl)));
+  $$('[data-tool]', pop).forEach((b) => b.addEventListener('click', () => { closePop(); if (sel.length > 1) setSelection(s.kind, [s.id]); setTool(b.dataset.tool); }));
+  $$('[data-act]', pop).forEach((b) => b.addEventListener('click', () => {
     const a = b.dataset.act;
-    if (a === 'persp') setTool('persp');
-    if (a === 'erase') setTool('erase');
-    if (a === 'del') removeSurface(s);
+    if (a === 'center') { pushUndo(); each((x) => { x.orig = [0, 0]; }); draw(); }
+    if (a === 'clear') { pushUndo(); each((x) => { x.productId = null; }); closePop(); renderBar(); renderCatalogState(); draw(); }
+    if (a === 'del') { closePop(); pushUndo(); for (const x of sel) { GL.freeSurface(x); } S.surfaces = S.surfaces.filter((x) => !S.sel.has(x.id)); S.sel = new Set(); if (!ofKind(S.selKind).length) S.selKind = null; renderAll(); }
     if (a === 'reauto') {
       pushUndo();
-      if (S.source === 'sample' && s.H0) s.H = s.H0;
-      else if (S.source === 'photo') { W.cam = estimateCamera(detectSegments(W.gray, W.w, W.h), W.w, W.h); const f = floorS(); if (f) W.cam = fitPitchToFloor(W.cam, f.mask); s.H = geomFor(s.kind, s.mask); }
-      s.orig = [0, 0]; s.scale = 1; s.ang = 0; refreshSurface(s, true); renderRight(); draw(); toast('Perspective reset to the automatic fit.');
+      if (S.source === 'photo') { W.cam = estimateCamera(detectSegments(W.gray, W.w, W.h), W.w, W.h); const f = floorS(); if (f) W.cam = fitPitchToFloor(W.cam, f.mask); }
+      each((x) => { if (S.source === 'sample' && x.H0) x.H = x.H0; else if (S.source === 'photo') x.H = geomFor(x.kind, x.mask, x.height); x.orig = [0, 0]; x.scale = 1; x.ang = 0; refreshSurface(x, true); });
+      draw(); toast('Back to the automatic fit.');
     }
   }));
 }
 
+/* ---------------------------------------------------------------- details modal */
+let detailsId = null;
+function openDetails(id) {
+  const p = byIdAny(id); if (!p) return; detailsId = id;
+  const on = selected().filter((s) => s.productId === id), fav = S.favs.has(id);
+  const body = $('#detBody'); body.textContent = '';
+  const left = document.createElement('div'); left.append(copyCanvas(thumbFor(p, 420)));
+  const right = document.createElement('div');
+  const rows = [['SKU', p.sku], ['Collection', p.collection], ['Size', p.sizeKnown === false ? 'See product page' : p.sizeLabel], ['Finish', p.finish], ['Material', p.material], ['Country', p.country], ['Suitable for', p.use.map((u) => KINDS[u]).join(', ').replace(/^./, (c) => c.toUpperCase())]].filter((r) => r[1]);
+  right.innerHTML = `<div class="br">${esc(p.brand)}</div><h2 id="dName">${esc(p.name)}</h2><span class="dots"></span>
+    <div class="price${p.price == null ? ' req' : ''}">${esc(p.priceLabel)}</div>
+    <dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+    <div class="acts"><button class="btn solid" type="button" id="dApply">${on.length ? 'Applied' : selected().length ? 'Apply to selected' : 'Try in my room'}</button>
+    <button class="btn" type="button" id="dFav">${HEART.replace('class="i"', 'class="i" style="' + (fav ? 'fill:currentColor;color:var(--accent)' : '') + '"')}${fav ? 'Saved' : 'Favourite'}</button>
+    ${p.url ? `<a class="btn" href="${esc(p.url)}" target="_blank" rel="noopener">Go to product page</a>` : ''}</div>
+    ${on.length ? estimateHtml(on) : ''}
+    <p class="fine">${p.own ? 'Your own product photo.' : 'Preview texture is a close match made for this visualizer. Colour and veining vary by batch, so please see the real tile in the showroom.'}</p>`;
+  body.append(left, right);
+  $('#dApply').addEventListener('click', () => { applyProduct(id); closeModals(); });
+  $('#dFav').addEventListener('click', () => toggleFav(id));
+  openModal('mDetails');
+}
+
 /* ---------------------------------------------------------------- save / share */
-function saveImage() {
-  if (!GL.photo) return;
+function renderImage() {
   const gl = GL.gl, w = photoCanvas.width, h = photoCanvas.height;
   const fb = GL.fbo(w, h); gl.viewport(0, 0, w, h); scene(0);
   const buf = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
@@ -1718,48 +2437,44 @@ function saveImage() {
   const im = ctx.createImageData(w, h);
   for (let y = 0; y < h; y++) im.data.set(buf.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
   ctx.putImageData(im, 0, 0);
-  ctx.font = `600 ${Math.round(w / 70)}px "Instrument Sans",system-ui`; ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.shadowColor = 'rgba(0,0,0,.5)'; ctx.shadowBlur = 6;
-  ctx.fillText('Nabina Ceramic · Room Visualizer', w * 0.02, h - w * 0.02);
-  drawNow();
-  c.toBlob((b) => {
+  ctx.font = `500 ${Math.round(w / 60)}px Jost,Arial,sans-serif`; ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 6;
+  ctx.fillText('CASAMIA  ·  ROOM VISUALIZER', w * 0.02, h - w * 0.02);
+  drawNow(); return c;
+}
+function saveImage() {
+  if (!GL.photo) return;
+  renderImage().toBlob((b) => {
     const url = URL.createObjectURL(b); $('#saveImg').src = url; openModal('mSave');
-    try { const a = document.createElement('a'); a.href = url; a.download = 'nabina-room.jpg'; document.body.append(a); a.click(); a.remove(); } catch (e) { /* sandboxed */ }
+    try { const a = document.createElement('a'); a.href = url; a.download = 'casamia-room.jpg'; document.body.append(a); a.click(); a.remove(); } catch (e) { /* sandboxed */ }
   }, 'image/jpeg', 0.92);
 }
 function summaryText() {
-  const lines = ['My room design – Nabina Ceramic Room Visualizer', ''];
+  const lines = ['My room design – Casamia Room Visualizer', ''];
+  let total = 0, priced = true, n = 0;
   for (const s of S.surfaces) {
-    const p = prodOf(s); if (!p) continue; const e = estimate(s, p);
-    lines.push(`• ${s.name}: ${p.name} – ${p.material}, ${p.finish}, ${p.sizeLabel}`);
-    lines.push(`   Layout: ${PATTERNS.find((x) => x[0] === s.pat)[1]}${s.ang ? `, rotated ${Math.round(s.ang)}°` : ''} · Grout ${fmt(s.grout * 10, 1)} mm, ${GROUTS.find((g) => g[0] === s.groutColor.toLowerCase())?.[1] || 'custom'}`);
-    if (e) lines.push(`   About ${fmt(e.area, 1)} m² visible · ~${e.tiles} tiles incl. 10% for cuts`);
+    const p = prodOf(s); if (!p) continue; n++;
+    lines.push(`• ${s.name}: ${p.brand} ${p.name}${p.sku ? ' (SKU ' + p.sku + ')' : ''} – ${p.priceLabel}`);
+    lines.push(`   ${p.material}, ${p.finish}${p.sizeKnown === false ? '' : ', ' + p.sizeLabel}`);
+    if (!p.cont) lines.push(`   Layout: ${PATTERNS.find((x) => x[0] === s.pat)[1]}${s.ang ? `, rotated ${Math.round(s.ang)}°` : ''} · Grout ${fmt(s.grout * 10, 1)} mm, ${GROUTS.find((g) => g[0] === s.groutColor.toLowerCase())?.[1] || s.groutColor}`);
+    if (Number.isFinite(s.area) && s.area > 0.2 && s.area < 400) { lines.push(`   About ${fmt(s.area, 1)} m² visible`); if (p.price != null) total += s.area * 1.1 * p.price; else priced = false; }
   }
-  if (lines.length === 2) lines.push('No tiles chosen yet.');
+  if (!n) lines.push('Nothing chosen yet.');
+  else if (total) lines.push('', `Rough material cost: ≈ QAR ${Math.round(total).toLocaleString('en-GB')}${priced ? '' : ' for the priced items'} incl. 10% for cuts.`);
   lines.push('', 'Quantities are estimated from a photo. Please measure on site before ordering.');
   return lines.join('\n');
 }
 function openShare() { $('#sumText').value = summaryText(); openModal('mShare'); }
 
 /* ---------------------------------------------------------------- modals */
-function openModal(id) { $('#' + id).classList.add('show'); if (id === 'mStart' && !SAM.loading) SAM.start(); }
+function openModal(id) { $('#' + id).classList.add('show'); }
 function closeModals() { $$('.modal').forEach((m) => m.classList.remove('show')); }
 function bindModals() {
   $$('.modal').forEach((m) => m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) m.classList.remove('show'); }));
-  $('#rooms').innerHTML = SAMPLES.map((s) => `<button class="room" data-room="${s.id}"><img src="rooms/${s.id}-thumb.jpg" alt=""><span>${esc(s.name)}</span></button>`).join('');
-  $('#rooms').addEventListener('click', (e) => { const b = e.target.closest('[data-room]'); if (!b) return; closeModals(); loadSample(b.dataset.room); });
-  for (const id of ['fCam', 'fUp']) $('#' + id).addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; loadPhotoFile(f); });
-  const drop = $('#drop');
-  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
-  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', (e) => loadPhotoFile(e.dataTransfer.files[0]));
-  const st = $('#stage');
-  st.addEventListener('dragover', (e) => { e.preventDefault(); if (!SAM.loading) SAM.start(); });
-  st.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) loadPhotoFile(e.dataTransfer.files[0]); });
   $('#copySum').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText($('#sumText').value); toast('Copied. Paste it into WhatsApp or an email.'); }
     catch (e) { $('#sumText').select(); toast('Select the text and copy it.'); }
   });
-  // own tile
+  $('#shareImg').addEventListener('click', () => { closeModals(); saveImage(); });
   $('#ownFile').addEventListener('change', async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try { S.ownImg = await createImageBitmap(f, { imageOrientation: 'from-image' }); }
@@ -1769,41 +2484,93 @@ function bindModals() {
   $('#ownFinish').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; S.ownFinish = b.dataset.v; $$('#ownFinish button').forEach((x) => x.classList.toggle('on', x === b)); });
   $('#ownAdd').addEventListener('click', () => {
     const w = clamp(+$('#ownW').value || 60, 5, 400), h = clamp(+$('#ownH').value || 60, 5, 400);
-    const p = { id: 'own-' + Date.now(), own: true, name: ($('#ownName').value || 'My tile').slice(0, 40), look: 'own', material: 'Your tile', finish: S.ownFinish, size: [w, h], sizeLabel: `${w}×${h} cm`, color: '', use: ['floor', 'wall'], image: S.ownImg, gloss: { Matt: 0.05, Satin: 0.3, Polished: 0.85 }[S.ownFinish], slab: Math.max(w, h), groutColor: '#c9c5bd' };
-    S.own.unshift(p); closeModals(); renderCatalog(); applyProduct(p.id);
+    const p = { id: 'own-' + Date.now(), own: true, brand: 'Your photo', name: ($('#ownName').value || 'My tile').slice(0, 40), look: 'own', material: 'Your tile', finish: S.ownFinish, size: [w, h], sizeLabel: `${w}×${h} cm`, color: '', use: ['floor', 'wall', 'counter'], image: S.ownImg, gloss: { Matt: 0.05, Satin: 0.3, Polished: 0.85 }[S.ownFinish], slab: Math.max(w, h), groutColor: '#c9c5bd', priceLabel: 'Your product', price: null };
+    S.own.unshift(p); closeModals(); renderSide(); applyProduct(p.id);
     S.ownImg = null; $('#ownAdd').disabled = true; $('#ownFileName').textContent = 'Choose image';
   });
 }
 
+/* ---------------------------------------------------------------- landing */
+function bindLanding() {
+  $('#demoRooms').innerHTML = SAMPLES.map((s) => `<button class="room" type="button" data-room="${s.id}"><img src="rooms/${s.id}-thumb.jpg" alt=""><span>${esc(s.name)}</span></button>`).join('');
+  $('#demoRooms').addEventListener('click', (e) => { const b = e.target.closest('[data-room]'); if (b) loadSample(b.dataset.room); });
+  for (const id of ['fCam', 'fUp']) $('#' + id).addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; loadPhotoFile(f); });
+  const drop = $('#drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', (e) => loadPhotoFile(e.dataTransfer.files[0]));
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) loadPhotoFile(e.dataTransfer.files[0]); });
+  if (isTouch()) { $('#camBtn').hidden = false; $('#drop h2').textContent = 'Upload a photo of your room'; }
+  // phone side of the QR flow
+  const qs = new URLSearchParams(location.search), hm = /[#&]m=([A-Za-z0-9]{4,8})/.exec(location.hash), code = qs.get('m') || (hm && hm[1]);
+  if (code || (isTouch() && matchMedia('(max-width: 860px)').matches)) {
+    Relay.init().then((mode) => {
+      if (!mode) return;
+      $('#phoneSend').hidden = false; if (code) $('#pCode').value = code.toUpperCase();
+      if (code) $('#qrBox').hidden = true;
+    });
+  }
+  const send = async (f) => {
+    const c = $('#pCode').value.trim().toUpperCase(), st = $('#pStatus');
+    if (!f) return;
+    if (c.length < 4) { st.textContent = 'Enter the code from your computer first.'; $('#pCode').focus(); return; }
+    st.textContent = 'Sending your photo…';
+    try { await Relay.send(c, await compressPhoto(f)); st.textContent = 'Sent. Your photo is opening on your computer.'; }
+    catch (e) { st.textContent = 'That did not go through. Check the code and try again.'; }
+  };
+  for (const id of ['pCam', 'pFile']) $('#' + id).addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; send(f); });
+}
+
 /* ---------------------------------------------------------------- init */
 function bindUi() {
-  $('#toolbar').addEventListener('click', (e) => { const b = e.target.closest('[data-tool]'); if (b) setTool(b.dataset.tool); });
-  $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo);
-  $('#save').addEventListener('click', saveImage); $('#share').addEventListener('click', openShare);
-  $('#newPhoto').addEventListener('click', () => openModal('mStart'));
-  $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b)); $('#pLeft').classList.toggle('show', b.dataset.tab === 'left'); $('#pRight').classList.toggle('show', b.dataset.tab === 'right'); });
+  $('#back').addEventListener('click', showLanding); $('#change').addEventListener('click', showLanding);
+  $('#compare').addEventListener('click', () => setTool(S.tool === 'compare' ? 'select' : 'compare'));
+  $('#zoomIn').addEventListener('click', () => setZoom(S.zoom + 0.5)); $('#zoomOut').addEventListener('click', () => setZoom(S.zoom - 0.5));
+  $('#share').addEventListener('click', openShare); $('#download').addEventListener('click', saveImage);
+  $('#pchip').addEventListener('click', () => { const p = prodOf(selS()); if (p) openDetails(p.id); });
+  $('#selAll').addEventListener('click', () => selectAllOf(S.selKind));
+  $('#selNone').addEventListener('click', () => { S.sel = new Set(); renderCatalogState(); closePop(); renderBar(); renderSelBar(); draw(); });
+  $('#menuBtn').addEventListener('click', (e) => { e.stopPropagation(); updUndo(); $('#menu').classList.toggle('show'); });
+  document.addEventListener('click', (e) => { if (!e.target.closest('#menu, #menuBtn')) $('#menu').classList.remove('show'); if (S.pop && !e.target.closest('#bar') && !e.target.closest('#ov')) closePop(); });
+  $('#menu').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-m]'); if (!b) return; const m = b.dataset.m; $('#menu').classList.remove('show');
+    if (m === 'undo') undo(); if (m === 'redo') redo();
+    if (['add', 'erase', 'persp'].includes(m)) { const s = selS(); if (s && S.sel.size > 1) setSelection(s.kind, [s.id]); setTool(m); }
+    if (m === 'outline') setTool('outline');
+    if (m === 'rescan') { if (S.source === 'photo') { for (const s of S.surfaces) GL.freeSurface(s); S.surfaces = []; S.sel = new Set(); S.selKind = null; renderAll(); analyse(); } else loadSample(S.sampleId); }
+    if (m === 'own') openModal('mOwn'); if (m === 'quote') openShare();
+  });
+  $('#sTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; renderSide(); });
+  $('#q').addEventListener('input', (e) => { S.f.q = e.target.value; renderSide(); });
+  $('#filterBtn').addEventListener('click', () => { S.showFilters = !S.showFilters; renderSide(); });
+  $('#filters').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; S.f[b.dataset.f] = b.dataset.v; renderSide(); });
   document.addEventListener('keydown', (e) => {
     if (e.target.matches('input, textarea, select')) return;
+    if ($('#app').hidden) return;
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
     if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); redo(); return; }
-    if (e.key === 'Escape') { if ($('.modal.show')) closeModals(); else if (S.outline.length) { S.outline = []; draw(); } else setTool('select'); return; }
+    if (e.key === 'Escape') { if ($('.modal.show')) closeModals(); else if (S.pop) closePop(); else if (S.outline.length) { S.outline = []; draw(); } else setTool('select'); return; }
     if (e.key === 'Enter' && S.tool === 'outline') { finishOutline(e.shiftKey); return; }
-    if ((e.key === 'Delete' || e.key === 'Backspace') && selS() && S.tool === 'select') { removeSurface(selS()); return; }
+    if (e.key === '+' || e.key === '=') { setZoom(S.zoom + 0.5); return; }
+    if (e.key === '-') { setZoom(S.zoom - 0.5); return; }
     if ((e.key === ']' || e.key === '[') && S.tool === 'select') { if (Hover.last && !hoverSurf) Hover.step(e.key === ']' ? 1 : -1); else if (selS()) setLevel(selS(), e.key === ']' ? 1 : -1); return; }
     const map = { v: 'select', b: 'add', e: 'erase', o: 'outline', p: 'persp', c: 'compare' };
     if (map[k] && !e.ctrlKey && !e.metaKey) setTool(map[k]);
   });
   new ResizeObserver(() => layout()).observe($('#stage'));
 }
-async function start() {
+window.addEventListener('unhandledrejection', (e) => { console.warn('[visualizer]', e.reason); loader(false); scan(false); if (S.source === 'photo' && !S.surfaces.length && !Guide.step && !$('#app').hidden) Guide.show('tapFloor'); });
+window.addEventListener('error', (e) => { console.warn('[visualizer]', e.message); loader(false); });
+function start() {
+  bindLanding();
   if (!GL.init(glCanvas)) {
-    $('#stage').innerHTML = '<div class="busy-card" style="margin:auto"><h3>This browser can\'t run the visualizer</h3><p>It needs WebGL 2. Try the latest Chrome, Safari or Edge.</p></div>';
+    $('#drop').innerHTML = '<h2>Open in a newer browser</h2><small>Use the latest Chrome, Safari or Edge to try products on a photo of your room.</small>';
     return;
   }
-  bindUi(); bindStage(); bindModals(); buildFilters(); renderCatalog(); setTool('select'); updUndo(); renderRight();
-  await loadSample('living');
-  setHint();
+  bindUi(); bindStage(); bindModals(); setTool('select'); updUndo(); renderSide(); renderBar();
+  showLanding();
 }
 start();
 })();
