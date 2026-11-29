@@ -96,7 +96,17 @@ function eig3(S) {
    when the live feed is connected each product's `image` replaces them.
    tex.t: 0 marble 1 travertine 2 concrete 3 wood 4 terrazzo 5 stone relief
           6 glaze 7 hex mosaic 8 fluted 9 speckle 10 wallpaper (seamless)   */
-const CATS = [['floor', 'Floors'], ['wall', 'Walls'], ['counter', 'Countertops']];
+/* Departments. The MVP is tiles only; the others are set up (catalogue field,
+   menu, tracking) and switched on here when their products are ready.
+   surfaces: what each department can be placed on in a room photo.        */
+const DEPARTMENTS = [
+  { id: 'tiles', name: 'Tiles', on: true, surfaces: ['floor', 'wall'] },
+  { id: 'sanitary', name: 'Sanitary ware', on: false, surfaces: [] },
+  { id: 'furniture', name: 'Furniture & lighting', on: false, surfaces: [] },
+  { id: 'kitchen', name: 'Kitchens & worktops', on: false, surfaces: ['counter'] }
+];
+const deptOn = (id) => !!(DEPARTMENTS.find((d) => d.id === id) || {}).on;
+const CATS = [['floor', 'Floor tiles'], ['wall', 'Wall tiles'], ['counter', 'Countertops']];
 const NB = { tiles: 'https://nabinaceramic.com/en/c/tiles', slab: 'https://nabinaceramic.com/en/c/slab', brands: 'https://nabinaceramic.com/en/brands' };
 const COLORS = [['White', '#f2f0ec'], ['Ivory', '#ece3cf'], ['Beige', '#d9c6a6'], ['Grey', '#9a9a98'], ['Brown', '#8a6446'], ['Black', '#2a2a2c'], ['Green', '#2f6f73']];
 const MARBLE = (c, p, q) => ({ t: 0, c, p, q });
@@ -113,11 +123,11 @@ const PRODUCTS = [
   { id: 'por007', brand: 'Porcelanosa', name: 'Vendome', collection: 'Vendome', sku: 'POR007', price: 411.0, country: 'Spain', material: 'Porcelain', finish: 'Polished', size: [120, 270], sizeKnown: true, color: 'Ivory', use: ['floor', 'wall', 'counter'], slab: 400, url: NB.slab,
     tex: MARBLE(['#efe7da', '#e6dccb', '#a89478', '#c9b393'], [1.4, 2.2, 0, 0.8], [0.7, 0.5, 0.026, 0.8]) },
   // ---- quartz worktops (Compac, Spain)
-  { id: 'compac-unique-calacatta', brand: 'Compac', name: 'Unique Calacatta', collection: 'Unique', country: 'Spain', material: 'Quartz', finish: 'Polished', size: [154, 328], sizeKnown: false, color: 'White', use: ['counter', 'wall'], slab: 480, url: NB.slab,
+  { id: 'compac-unique-calacatta', dept: 'kitchen', brand: 'Compac', name: 'Unique Calacatta', collection: 'Unique', country: 'Spain', material: 'Quartz', finish: 'Polished', size: [154, 328], sizeKnown: false, color: 'White', use: ['counter', 'wall'], slab: 480, url: NB.slab,
     tex: MARBLE(['#f5f4f1', '#eceae5', '#6f6c69', '#a39a8c'], [1.1, 1.6, 0, 0.6], [0.6, 0.35, 0.032, 0.9]) },
-  { id: 'compac-absolute-blanc', brand: 'Compac', name: 'Absolute Blanc', collection: 'Absolute', country: 'Spain', material: 'Quartz', finish: 'Polished', size: [154, 328], sizeKnown: false, color: 'White', use: ['counter', 'wall'], slab: 480, url: NB.slab,
+  { id: 'compac-absolute-blanc', dept: 'kitchen', brand: 'Compac', name: 'Absolute Blanc', collection: 'Absolute', country: 'Spain', material: 'Quartz', finish: 'Polished', size: [154, 328], sizeKnown: false, color: 'White', use: ['counter', 'wall'], slab: 480, url: NB.slab,
     tex: { t: 9, c: ['#f4f4f2', '#ecebe8', '#fbfbfa', '#dcdad6'], p: [0.25, 1, 1.5, 0] } },
-  { id: 'compac-absolute-noir', brand: 'Compac', name: 'Absolute Noir', collection: 'Absolute', country: 'Spain', material: 'Quartz', finish: 'Polished', size: [154, 328], sizeKnown: false, color: 'Black', use: ['counter', 'wall'], slab: 480, url: NB.slab,
+  { id: 'compac-absolute-noir', dept: 'kitchen', brand: 'Compac', name: 'Absolute Noir', collection: 'Absolute', country: 'Spain', material: 'Quartz', finish: 'Polished', size: [154, 328], sizeKnown: false, color: 'Black', use: ['counter', 'wall'], slab: 480, url: NB.slab,
     tex: { t: 9, c: ['#1e1f21', '#18191b', '#2b2c2f', '#3a3b3e'], p: [0.3, 1, 1.5, 0] } },
   // ---- Marazzi ranges
   { id: 'marazzi-gml-calacatta', brand: 'Marazzi', name: 'Grande Marble Look Calacatta', collection: 'Grande Marble Look', country: 'Italy', material: 'Porcelain', finish: 'Polished', size: [120, 240], sizeKnown: true, color: 'White', use: ['floor', 'wall', 'counter'], slab: 380, url: NB.slab,
@@ -153,6 +163,7 @@ const PRODUCTS = [
     tex: MARBLE(['#f5f2eb', '#ede7dc', '#857868', '#c29f62'], [1.3, 1.3, 0, 0.5], [0.9, 0.35, 0.036, 0.9]) }
 ];
 PRODUCTS.forEach((p) => {
+  p.dept = p.dept || 'tiles';
   p.look = p.look || 'tile';
   p.slab = p.slab || Math.max(240, Math.ceil(Math.max(...p.size) * 1.6));
   p.gloss = { Polished: 0.85, Glossy: 0.8, Lappato: 0.5, Honed: 0.22, Silk: 0.3, Satin: 0.3, Oiled: 0.08, Matt: 0.05 }[p.finish] ?? 0.1;
@@ -445,7 +456,10 @@ const GL = {
     const gl = this.gl;
     if (!s.maskTex) s.maskTex = this.tex1(W.w, W.h, null, gl.RED);
     gl.bindTexture(gl.TEXTURE_2D, s.maskTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W.w, W.h, 0, gl.RED, gl.UNSIGNED_BYTE, s.mask);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    const hi = s.maskHi && s.maskHiV === s.v && W.hi;
+    if (hi) gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W.hi.w, W.hi.h, 0, gl.RED, gl.UNSIGNED_BYTE, s.maskHi);
+    else gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W.w, W.h, 0, gl.RED, gl.UNSIGNED_BYTE, s.mask);
   },
   shadeTex(s, w, h, data) {
     const gl = this.gl;
@@ -1006,6 +1020,140 @@ function wallFacing(mask, cam) {
   const o3 = [floorDir(cam, P0[0], P0[1])[0], cam.hc, floorDir(cam, P0[0], P0[1])[2]];
   return planeH(cam, d3, [0, -1, 0], o3);
 }
+
+/* Full-resolution edges. Surfaces are found at ~1024 px; drawing them on a
+   2048 px photo with an upscaled mask leaves a soft halo of the old surface
+   and thin seams where two surfaces meet. Here every surface and the
+   "everything else" layer (furniture, windows, decor) are upscaled, snapped
+   to the real edges of the full-size photo, and normalised together, so
+   neighbouring walls and the floor meet with no gap and objects keep a
+   crisp outline in front.                                                */
+function hiResMasks(list) {
+  if (!W.hi || !list.length) return;
+  const { w, h, gray } = W.hi, n = w * h, sx = W.w / w, sy = W.h / h;
+  const up = (m) => {
+    const o = new Float32Array(n);
+    for (let y = 0; y < h; y++) {
+      const fy = Math.max(0, (y + 0.5) * sy - 0.5), y0 = Math.min(W.h - 1, Math.floor(fy)), y1 = Math.min(W.h - 1, y0 + 1), ty = fy - y0;
+      for (let x = 0; x < w; x++) {
+        const fx = Math.max(0, (x + 0.5) * sx - 0.5), x0 = Math.min(W.w - 1, Math.floor(fx)), x1 = Math.min(W.w - 1, x0 + 1), tx = fx - x0;
+        const a = m[y0 * W.w + x0], b = m[y0 * W.w + x1], c = m[y1 * W.w + x0], d = m[y1 * W.w + x1];
+        o[y * w + x] = ((a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty) / 255;
+      }
+    }
+    return o;
+  };
+  const r = Math.max(3, Math.round(4 * w / W.w)), eps = 0.0009;
+  const layers = list.map((s) => up(s.mask));
+  const bg = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let t = 0; for (const L of layers) t += L[i]; bg[i] = Math.max(0, 1 - t); }
+  layers.push(bg);
+  const ref = layers.map((p) => { const q = guidedFilter(gray, p, w, h, r, eps); for (let i = 0; i < n; i++) q[i] = clamp(q[i], 0, 1); return q; });
+  list.forEach((s, k) => {
+    const q = ref[k], out = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      let t = 1e-6; for (const L of ref) t += L[i];
+      const v = clamp((q[i] / t - 0.5) * 1.6 + 0.5, 0, 1);
+      out[i] = v < 0.02 ? 0 : Math.round(v * 255);
+    }
+    s.maskHi = out; s.maskHiV = s.v;
+  });
+}
+/* ====================================================== photo enhancement
+   Runs on every uploaded photo before anything else, and only corrects the
+   photo: it never adds, removes or reshapes anything in the room.
+   1. colour balance  (shades-of-grey white balance, gently capped)
+   2. exposure        (levels from robust percentiles + mid-tone gamma)
+   3. shadows         (lifts dark areas with a local, edge-aware curve)
+   4. noise           (edge-preserving guided smoothing, scaled to the noise)
+   5. sharpness       (unsharp mask on brightness only, with a noise floor)
+   Every step measures the photo first and does nothing when the photo is
+   already fine, so a good photo comes out almost unchanged.              */
+function enhancePhoto(canvas) {
+  const w = canvas.width, h = canvas.height, n = w * h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const im = ctx.getImageData(0, 0, w, h), d = im.data;
+  const rep = {};
+  const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n);
+  for (let i = 0; i < n; i++) { R[i] = d[i * 4] / 255; G[i] = d[i * 4 + 1] / 255; B[i] = d[i * 4 + 2] / 255; }
+
+  // 1. white balance: Minkowski p=6 "shades of grey", 60% strength, gains 0.85-1.2
+  {
+    let sr = 0, sg = 0, sb = 0, c = 0;
+    for (let i = 0; i < n; i += 3) { const r = R[i], g = G[i], b = B[i]; if (Math.max(r, g, b) > 0.97 || Math.min(r, g, b) < 0.03) continue; sr += r ** 6; sg += g ** 6; sb += b ** 6; c++; }
+    if (c > 1000) {
+      const er = (sr / c) ** (1 / 6), eg = (sg / c) ** (1 / 6), eb = (sb / c) ** (1 / 6), m = (er + eg + eb) / 3;
+      const k = [m / er, m / eg, m / eb].map((v) => clamp(1 + (v - 1) * 0.6, 0.85, 1.2));
+      const norm = 1 / (0.299 * k[0] + 0.587 * k[1] + 0.114 * k[2]);
+      for (let i = 0; i < n; i++) { R[i] *= k[0] * norm; G[i] *= k[1] * norm; B[i] *= k[2] * norm; }
+      rep.wb = k.map((v) => +(v * norm).toFixed(3));
+    }
+  }
+  const Y = new Float32Array(n);
+  const lum = () => { for (let i = 0; i < n; i++) Y[i] = 0.299 * R[i] + 0.587 * G[i] + 0.114 * B[i]; };
+  lum();
+  const pct = (arr, ps) => { const hist = new Uint32Array(1024); for (let i = 0; i < n; i += 2) hist[clamp(Math.floor(arr[i] * 1023), 0, 1023)]++; const tot = Math.ceil(n / 2); return ps.map((p) => { let acc = 0; for (let k = 0; k < 1024; k++) { acc += hist[k]; if (acc >= p * tot) return k / 1023; } return 1; }); };
+
+  // 2. exposure: stretch 0.5th-99.6th percentile, then pull the median towards 0.46
+  {
+    const [lo, med, hi] = pct(Y, [0.005, 0.5, 0.996]);
+    const black = Math.min(lo, 0.06), white = Math.max(hi, 0.8);
+    const span = Math.max(0.3, white - black), gain = Math.min(1.6, 0.985 / span);
+    const m1 = clamp((med - black) * gain, 0.05, 0.95);
+    const gamma = clamp(Math.log(0.46) / Math.log(m1), 0.72, 1.25);
+    rep.exposure = { black: +black.toFixed(3), white: +white.toFixed(3), gamma: +gamma.toFixed(3) };
+    if (Math.abs(gamma - 1) > 0.02 || black > 0.01 || white < 0.98) {
+      for (let i = 0; i < n; i++) {
+        const y = Y[i] + 1e-4, y2 = Math.pow(clamp((y - black) * gain, 0, 1), gamma), k = y2 / y;
+        R[i] *= k; G[i] *= k; B[i] *= k;
+      }
+      lum();
+    }
+  }
+
+  // 3. shadows: local base brightness (large blur), lift where the base is dark
+  {
+    const r = Math.max(8, Math.round(Math.max(w, h) / 60));
+    const base = boxMean(boxMean(Y, w, h, r), w, h, r);
+    let dark = 0; for (let i = 0; i < n; i += 4) if (base[i] < 0.22) dark++;
+    const amt = clamp((dark / (n / 4)) * 1.6, 0, 0.45);
+    rep.shadows = +amt.toFixed(3);
+    if (amt > 0.02) for (let i = 0; i < n; i++) {
+      const b = base[i], lift = amt * Math.pow(1 - clamp(b / 0.45, 0, 1), 2); // only below ~45% brightness
+      const k = 1 + lift * 1.4; R[i] = Math.min(1, R[i] * k); G[i] = Math.min(1, G[i] * k); B[i] = Math.min(1, B[i] * k);
+    }
+    lum();
+  }
+
+  // 4. noise: estimate sigma from the median absolute Laplacian, smooth if noisy
+  {
+    const lap = new Float32Array(Math.floor(n / 7)); let c = 0;
+    for (let y = 1; y < h - 1; y += 2) for (let x = 1; x < w - 1; x += 3) { const i = y * w + x; if (c >= lap.length) break; lap[c++] = Math.abs(4 * Y[i] - Y[i - 1] - Y[i + 1] - Y[i - w] - Y[i + w]); }
+    const s = lap.subarray(0, c).sort(), sigma = s[c >> 1] * 1.4826 / Math.sqrt(20);
+    rep.noise = +sigma.toFixed(4);
+    if (sigma > 0.006) {
+      const eps = clamp(sigma * sigma * 6, 2e-5, 0.004), str = clamp((sigma - 0.006) / 0.012, 0.25, 0.85);
+      for (const C of [R, G, B]) { const q = guidedFilter(C, C, w, h, 2, eps); for (let i = 0; i < n; i++) C[i] = C[i] + (q[i] - C[i]) * str; }
+      lum();
+    }
+  }
+
+  // 5. sharpen brightness only: unsharp mask, radius ~1.5 px, skips tiny (noise) detail
+  {
+    const scale = Math.max(w, h) / 2048, amount = 0.45 * clamp(1.2 - scale * 0.2, 0.6, 1);
+    const bl = boxMean(boxMean(Y, w, h, 1), w, h, 1);
+    for (let i = 0; i < n; i++) {
+      let dd = Y[i] - bl[i]; const a = Math.abs(dd); if (a < 0.008) continue; dd = Math.sign(dd) * (a - 0.008);
+      const y = Y[i] + 1e-4, k = clamp((y + dd * amount) / y, 0.7, 1.4);
+      R[i] *= k; G[i] *= k; B[i] *= k;
+    }
+    rep.sharpen = +amount.toFixed(2);
+  }
+  for (let i = 0; i < n; i++) { d[i * 4] = clamp(R[i] * 255 + 0.5, 0, 255); d[i * 4 + 1] = clamp(G[i] * 255 + 0.5, 0, 255); d[i * 4 + 2] = clamp(B[i] * 255 + 0.5, 0, 255); }
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  out.getContext('2d').putImageData(im, 0, 0);
+  return { canvas: out, report: rep };
+}
 /* ============================================================ SAM client */
 const SAM = {
   worker: null, ready: false, failed: false, loading: null, seq: 0, pending: new Map(),
@@ -1131,7 +1279,7 @@ async function detectFloor(onStep) {
    it, furniture mostly below). Countertops: wide flat bands below the
    horizon with something other than floor directly beneath them (that is
    what keeps rugs and low tables out). */
-async function detectSurfaces(floorMask, onStep) {
+async function detectSurfaces(floorMask, onStep, opts = {}) {
   const hl = horizonLine(W.cam), hn = Math.hypot(hl[0], hl[1]) || 1;
   const yH = (x) => (Math.abs(hl[1]) > 1e-9 ? -(hl[0] * x + hl[2]) / hl[1] : W.h * 0.45);
   const n = W.w * W.h, taken = new Uint8Array(n);
@@ -1146,7 +1294,7 @@ async function detectSurfaces(floorMask, onStep) {
   const walls = [], counters = [];
   const wallProbes = [], ctrProbes = [];
   for (const py of [0.14, 0.3, 0.46]) for (const px of [0.06, 0.22, 0.38, 0.62, 0.78, 0.94]) wallProbes.push([px * W.w, py * W.h]);
-  for (const px of [0.1, 0.26, 0.42, 0.58, 0.74, 0.9]) for (const dy of [0.04, 0.12]) {
+  if (opts.counters !== false) for (const px of [0.1, 0.26, 0.42, 0.58, 0.74, 0.9]) for (const dy of [0.04, 0.12]) {
     const x = px * W.w, y = yH(x) + dy * W.h; if (y > 0 && y < W.h * 0.95) ctrProbes.push([x, y]);
   }
   const total = wallProbes.length + ctrProbes.length; let done = 0;
@@ -1367,6 +1515,9 @@ const SAMPLES = [
   { id: 'bathroom', name: 'Bathroom', apply: { Floor: 'nb-hex-mosaic', 'Back wall': 'por007', 'Left wall': 'por007', 'Right wall': 'por007' } }
 ];
 const KIND = { floor: 'Floor', wall: 'Wall', counter: 'Countertop' };
+const ENABLE_COUNTERS = false; // countertop detection is built (detectSurfaces) but switched off for now
+const ACTIVE = ENABLE_COUNTERS ? ['floor', 'wall', 'counter'] : ['floor', 'wall'];
+const CATS_ON = CATS.filter((c) => ACTIVE.includes(c[0]));
 const KINDS = { floor: 'floors', wall: 'walls', counter: 'countertops' };
 const GROUTS = [['#f4f2ed', 'White'], ['#c9c5bd', 'Light grey'], ['#cdb99a', 'Beige'], ['#8a857e', 'Mid grey'], ['#55524e', 'Dark grey'], ['#222224', 'Black']];
 const PATTERNS = [[0, 'Straight'], [1, 'Brick ½'], [2, 'Offset ⅓'], [3, 'Herringbone']];
@@ -1382,7 +1533,7 @@ const texCache = new Map();
 const glCanvas = $('#gl'), ov = $('#ov'), octx = ov.getContext('2d');
 let dispW = 0, dispH = 0, dpr = 1, photoCanvas = null;
 
-const allProducts = () => [...S.own, ...PRODUCTS];
+const allProducts = () => [...S.own, ...PRODUCTS.filter((p) => deptOn(p.dept))];
 const byIdAny = (id) => allProducts().find((p) => p.id === id);
 const prodOf = (s) => (s && s.productId ? byIdAny(s.productId) : null);
 const selected = () => S.surfaces.filter((s) => S.sel.has(s.id));
@@ -1461,13 +1612,13 @@ function edgeCanvas(s) {
   }
   ctx.putImageData(im, 0, 0); s.edge = c; s.edgeV = s.v; return c;
 }
-function tintCanvas(mask, rgb, alpha, into) {
+function tintCanvas(mask, rgb, alpha, into, noEdge) {
   const c = into || document.createElement('canvas'); c.width = W.w; c.height = W.h;
   const ctx = c.getContext('2d'), im = ctx.createImageData(W.w, W.h), d = im.data, w = W.w;
   for (let i = 0; i < mask.length; i++) {
     if (mask[i] < 128) continue; const o = i * 4;
     const x = i % w, edge = x === 0 || x === w - 1 || mask[i - 1] < 128 || mask[i + 1] < 128 || mask[i - w] < 128 || mask[i + w] < 128;
-    if (edge) { d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = 255; } else { d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = alpha; }
+    if (edge && !noEdge) { d[o] = d[o + 1] = d[o + 2] = 255; d[o + 3] = 255; } else { d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = alpha; }
   }
   ctx.putImageData(im, 0, 0); return c;
 }
@@ -1523,7 +1674,7 @@ function drawOverlay() {
     }
   }
   if (hoverTint && S.tool === 'select') octx.drawImage(hoverTint, 0, 0, dispW, dispH);
-  if (S.tool !== 'persp') { octx.globalAlpha = 0.95; for (const s of selected()) octx.drawImage(edgeCanvas(s), 0, 0, dispW, dispH); octx.globalAlpha = 1; }
+  if (S.tool !== 'persp') { octx.globalAlpha = 0.95; for (const s of selected()) if (!prodOf(s)) octx.drawImage(edgeCanvas(s), 0, 0, dispW, dispH); octx.globalAlpha = 1; }
   if (showMarkers()) for (const s of ofKind(S.selKind)) drawMarker(s, S.sel.has(s.id));
   const s = selS();
   if (s && S.tool === 'persp') drawPersp(s);
@@ -1604,14 +1755,25 @@ function applyZoom() {
 function setZoom(z) { const was = S.zoom; S.zoom = clamp(Math.round(z * 4) / 4, 1, 4); if (S.zoom === 1) S.pan = [0, 0]; if (was !== S.zoom) layout(); }
 
 /* ---------------------------------------------------------------- photo */
-function setPhoto(src, sw, sh) {
+let photoOrig = null;
+function setPhoto(src, sw, sh, enhance) {
   const ds = Math.min(1, 2048 / Math.max(sw, sh));
-  photoCanvas = document.createElement('canvas'); photoCanvas.width = Math.round(sw * ds); photoCanvas.height = Math.round(sh * ds);
-  photoCanvas.getContext('2d').drawImage(src, 0, 0, photoCanvas.width, photoCanvas.height);
+  const base = document.createElement('canvas'); base.width = Math.round(sw * ds); base.height = Math.round(sh * ds);
+  const bctx = base.getContext('2d', { willReadFrequently: true }); bctx.imageSmoothingQuality = 'high'; bctx.drawImage(src, 0, 0, base.width, base.height);
+  photoOrig = null; S.enhanced = false; S.enhanceReport = null;
+  if (enhance) {
+    try { const r = enhancePhoto(base); photoCanvas = r.canvas; photoOrig = base; S.enhanced = true; S.enhanceReport = r.report; console.info('[visualizer] photo enhanced', r.report); }
+    catch (e) { console.warn('[visualizer] enhancement skipped', e); photoCanvas = base; }
+  } else photoCanvas = base;
+  { // full-size brightness, for snapping surface edges at full resolution
+    const hw = photoCanvas.width, hh = photoCanvas.height, dd = photoCanvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, hw, hh).data, gray = new Float32Array(hw * hh);
+    for (let i = 0; i < gray.length; i++) gray[i] = (0.299 * dd[i * 4] + 0.587 * dd[i * 4 + 1] + 0.114 * dd[i * 4 + 2]) / 255;
+    W.hi = { w: hw, h: hh, gray };
+  }
   const ws = Math.min(1, 1024 / Math.max(sw, sh));
   W.w = Math.round(sw * ws); W.h = Math.round(sh * ws);
   const wc = document.createElement('canvas'); wc.width = W.w; wc.height = W.h;
-  const wctx = wc.getContext('2d', { willReadFrequently: true }); wctx.drawImage(src, 0, 0, W.w, W.h);
+  const wctx = wc.getContext('2d', { willReadFrequently: true }); wctx.imageSmoothingQuality = 'high'; wctx.drawImage(photoCanvas, 0, 0, W.w, W.h);
   W.img = wctx.getImageData(0, 0, W.w, W.h);
   const d = W.img.data, n = W.w * W.h; W.gray = new Float32Array(n);
   for (let i = 0; i < n; i++) W.gray[i] = (0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]) / 255;
@@ -1623,7 +1785,7 @@ function setPhoto(src, sw, sh) {
     const o = (y * hw + x) * 3; lin[o] = r / c; lin[o + 1] = g / c; lin[o + 2] = b / c;
   }
   W.half = { w: hw, h: hh, lin };
-  GL.photoTex(photoCanvas);
+  GL.photoTex(photoCanvas); S.showOrig = false; updEnhanceUi();
   for (const s of S.surfaces) GL.freeSurface(s);
   S.surfaces = []; S.sel = new Set(); S.selKind = null; S.undo = []; S.redo = []; S.outline = []; S.nextId = 1; S.zoom = 1; S.pan = [0, 0]; S.reveal = 0;
   hoverTint = null; hoverSurf = null; Hover.clear(); SAM.encoded = false; Guide.hide(); closePop();
@@ -1643,10 +1805,29 @@ function fixSign(s) {
   if (neg > pos) s.H = s.H.map((v) => -v);
 }
 function refreshSurface(s, light) {
-  s.v++; s.hq = null; fixSign(s);
-  GL.maskTex(s);
+  s.v++; s.hq = null; fixSign(s); s.maskHi = null;
+  GL.maskTex(s); scheduleHi();
   if (!light) { computeShade(s); if (s.kind !== 'wall') computeTop(s); }
   surfaceStats(s);
+}
+let hiTimer = 0;
+function scheduleHi() {
+  clearTimeout(hiTimer);
+  hiTimer = setTimeout(() => {
+    if (!S.surfaces.length || drag) return;
+    try { hiResMasks(S.surfaces); for (const s of S.surfaces) GL.maskTex(s); draw(); }
+    catch (e) { console.warn('[visualizer] full-size edges skipped', e); }
+  }, 350);
+}
+function toggleOriginal(on) {
+  if (!photoOrig) return;
+  S.showOrig = on == null ? !S.showOrig : on;
+  GL.photoTex(S.showOrig ? photoOrig : photoCanvas); updEnhanceUi(); draw();
+}
+function updEnhanceUi() {
+  const b = $('#enhBtn'); if (!b) return;
+  b.hidden = !photoOrig; b.classList.toggle('on', !!photoOrig && !S.showOrig);
+  b.querySelector('span').textContent = S.showOrig ? 'Original photo' : 'Enhanced';
 }
 function exclusive(mask, except) {
   for (const o of S.surfaces) { if (o === except) continue; const m = o.mask; for (let i = 0; i < mask.length; i++) if (m[i] > 127) mask[i] = 0; }
@@ -1829,12 +2010,13 @@ async function loadSample(id) {
     ]);
     S.source = 'sample'; S.sampleId = id; W.cam = null; ++photoToken;
     setPhoto(img, img.naturalWidth, img.naturalHeight);
-    loader(false); scan(true, 'Scanning floors, walls and countertops'); await sleep(1100);
+    loader(false); scan(true, ENABLE_COUNTERS ? 'Scanning floors, walls and countertops' : 'Scanning floors and walls'); await sleep(1100);
     const mc = document.createElement('canvas'); mc.width = meta.w; mc.height = meta.h;
     const mx = mc.getContext('2d', { willReadFrequently: true }); mx.drawImage(mimg, 0, 0);
     const lab = mx.getImageData(0, 0, meta.w, meta.h).data;
     const sx = W.w / meta.w, sy = W.h / meta.h;
     for (const sf of meta.surfaces) {
+      if (!ACTIVE.includes(sf.kind)) continue;
       let m = new Float32Array(W.w * W.h);
       for (let y = 0; y < W.h; y++) for (let x = 0; x < W.w; x++) {
         const X = Math.min(meta.w - 1, Math.floor((x + 0.5) / sx)), Y = Math.min(meta.h - 1, Math.floor((y + 0.5) / sy));
@@ -1863,7 +2045,8 @@ async function loadPhotoFile(file, opts = {}) {
   catch (e) { try { const url = URL.createObjectURL(file); src = await loadImg(url); w = src.naturalWidth; h = src.naturalHeight; } catch (e2) { loader(false); bad(); return; } }
   $('#startNote').hidden = true;
   S.source = 'photo'; S.sampleId = null; S.cat = null; S.tab = 'products';
-  setPhoto(src, w, h);
+  loader('Enhancing your photo', 'Balancing light, colour and sharpness', null); await nextFrame(); await sleep(30);
+  setPhoto(src, w, h, true);
   renderAll();
   if (!opts.saved) saveRoom(file, src, w, h);
   await analyse();
@@ -1908,7 +2091,7 @@ async function analyse() {
     if (fm) { const st = maskStats(fm); conf = st.frac >= 0.08 && st.bottom >= 0.3 && st.wfrac >= 0.5 ? 2 : st.frac >= 0.02 && st.bottom >= 0.05 && st.cy > 0.5 ? 1 : 0; if (conf) floor = fm; }
     if (floor) { exclusive(floor); try { W.cam = fitPitchToFloor(W.cam, floor); } catch (e) { /* keep */ } }
     if (tok !== photoToken) return;
-    found = await withTimeout(detectSurfaces(floor, (p) => scan(true, p < 0.6 ? `Scanning walls · ${Math.round(p / 0.6 * 100)}%` : `Scanning countertops · ${Math.round((p - 0.6) / 0.4 * 100)}%`)), 120000);
+    found = await withTimeout(detectSurfaces(floor, (p) => scan(true, !ENABLE_COUNTERS || p < 0.6 ? `Scanning walls · ${Math.round((ENABLE_COUNTERS ? p / 0.6 : p) * 100)}%` : `Scanning countertops · ${Math.round((p - 0.6) / 0.4 * 100)}%`), { counters: ENABLE_COUNTERS }), 120000);
   } catch (e) {
     console.warn('[visualizer] automatic detection skipped', e);
     if (!SAM.encoded) retryAiInBackground(tok);
@@ -1930,7 +2113,7 @@ async function analyse() {
   const n = S.surfaces.length;
   if (!floor) Guide.show('tapFloor');
   else if (conf === 1) { setSelection('floor', [floorS().id]); Guide.show('confirmFloor'); }
-  else toast(`Found ${[['floor', floorS() ? 1 : 0], ['wall', ofKind('wall').length], ['counter', ofKind('counter').length]].filter((x) => x[1]).map(([k, c]) => c + ' ' + (c > 1 ? KINDS[k] : KIND[k].toLowerCase())).join(', ')}. Click one to choose a product.`, 5200);
+  else toast(`Found ${[['floor', floorS() ? 1 : 0], ['wall', ofKind('wall').length], ['counter', ofKind('counter').length]].filter((x) => ACTIVE.includes(x[0])).filter((x) => x[1]).map(([k, c]) => c + ' ' + (c > 1 ? KINDS[k] : KIND[k].toLowerCase())).join(', ')}. Click one to choose a product.`, 5200);
   if (!n) Guide.show('tapFloor');
   renderAll();
 }
@@ -1941,7 +2124,7 @@ const Guide = {
   show(step) {
     const tap = isTouch() ? 'Tap' : 'Click';
     const D = {
-      tapFloor: { t: `${tap} your floor`, p: `${tap} the floor, a wall or a countertop in your photo and we'll mark it.`, tool: 'select',
+      tapFloor: { t: `${tap} your floor`, p: `${tap} the floor or a wall in your photo and we'll mark it.`, tool: 'select',
         b: [['Draw it instead', () => Guide.show('drawFloor')], ['Close', () => Guide.hide()]] },
       drawFloor: { t: 'Mark the area', p: `${tap} around its edge. ${tap} the first point again to finish.`, tool: 'outline',
         b: [['Done', () => finishOutline(false), true], ['Start over', () => { S.outline = []; draw(); }]] },
@@ -1992,14 +2175,14 @@ function setTool(t, fromGuide) {
   S.tool = t; S.outline = [];
   $('#compare').classList.toggle('on', t === 'compare');
   if (t !== 'select') { hoverTint = null; hoverSurf = null; tip(null); }
-  if ((t === 'add' || t === 'erase' || t === 'persp') && !selS()) toast('Select a floor, wall or countertop first.');
+  if ((t === 'add' || t === 'erase' || t === 'persp') && !selS()) toast('Select a floor or a wall first.');
   ov.style.cursor = t === 'select' ? 'pointer' : t === 'compare' ? 'ew-resize' : t === 'persp' ? 'default' : 'crosshair';
   renderSelBar(); renderBar(); setHint(); draw();
 }
 function setHint() {
   const tap = isTouch() ? 'Tap' : 'Click';
   const H = {
-    select: S.surfaces.length ? (isTouch() ? 'Tap a floor, wall or countertop to choose a product' : 'Hover the photo · Click a surface to choose a product · <kbd>Shift</kbd>-click adds an area') : `${tap} a surface in your photo`,
+    select: S.surfaces.length ? (isTouch() ? 'Tap a floor or wall to choose a product' : 'Hover the photo · Click a floor or wall to choose a product') : `${tap} a surface in your photo`,
     add: 'Paint over areas the product should cover · <kbd>Esc</kbd> when done', erase: 'Paint over furniture or edges to clear them · <kbd>Esc</kbd> when done',
     outline: `${tap} the corners of the area · ${tap} the first point to finish`,
     persp: 'Drag the corners until the grid follows the surface · Drag inside to shift the pattern',
@@ -2047,7 +2230,7 @@ function strokeTo(x, y, add) {
   const last = drag.last; const r = brushR(); const d = Math.hypot(x - last[0], y - last[1]); const n = Math.max(1, Math.ceil(d / (r * 0.3)));
   for (let k = 1; k <= n; k++) paint(lerp(last[0], x, k / n), lerp(last[1], y, k / n), add);
   drag.last = [x, y];
-  const s = selS(); GL.maskTex(s); if (add) for (const o of S.surfaces) if (o !== s) GL.maskTex(o);
+  const s = selS(); s.maskHi = null; GL.maskTex(s); if (add) for (const o of S.surfaces) if (o !== s) { o.maskHi = null; GL.maskTex(o); }
   s.v++; draw();
 }
 function finishOutline(extend) {
@@ -2074,33 +2257,21 @@ async function clickSelect(x, y, e, sx, sy) {
   const hoverWas = Hover.last; Hover.clear();
   const s = selS();
   if (S.source === 'photo' && Guide.step === 'tapFloor' && !hit) { await guidedTap(x, y); return; }
-  if (hit && !(e.shiftKey || e.altKey)) {
+  if (hit) {
     if (Guide.step === 'tapFloor') Guide.hide();
     if (S.selKind === hit.kind && ofKind(hit.kind).length > 1) toggleSel(hit);
     else selectAllOf(hit.kind);
     return;
   }
-  if (S.source !== 'photo') { if (!hit) toast('Demo rooms come with their surfaces marked. Use “Change room” to try your own photo.'); return; }
-  if (!SAM.encoded) {
-    if (SAM.loading && !SAM.failed) { loader('Getting your photo ready', 'Almost there', null); await waitFor(() => SAM.encoded || SAM.failed, 45000); loader(false); }
-    if (!SAM.encoded) {
-      const g = regionGrow(x, y, null); if (!g) return;
-      if ((e.shiftKey || e.altKey) && s) { pushUndo(); if (e.altKey) { for (let i = 0; i < g.length; i++) s.mask[i] = Math.min(s.mask[i], 255 - g[i]); } else { exclusive(g, s); for (let i = 0; i < g.length; i++) s.mask[i] = Math.max(s.mask[i], g[i]); } refreshSurface(s); renderBar(); draw(); return; }
-      addRegion(g); return;
-    }
-  }
-  let hv = hoverWas && Math.hypot(hoverWas.x - x, hoverWas.y - y) < 4 ? hoverWas : null;
-  try { if (!hv) { const r = await SAM.decode([[x, y, 1]]); const order = levelOrder(r); hv = { r, order, li: Math.max(0, order.indexOf(r.pick)), logits: r.mask }; } }
-  catch (err) { const g = regionGrow(x, y, null); if (g) addRegion(g); return; }
-  const m = logitsToMask(hv.logits, true);
-  hoverTint = null; tip(null);
-  if ((e.shiftKey || e.altKey) && s) {
-    pushUndo();
-    if (e.altKey) { for (let i = 0; i < m.length; i++) s.mask[i] = Math.min(s.mask[i], 255 - m[i]); }
-    else { exclusive(m, s); for (let i = 0; i < m.length; i++) s.mask[i] = Math.max(s.mask[i], m[i]); }
-    refreshSurface(s); renderBar(); draw(); return;
-  }
-  addRegion(m, { lv: hv.order.length > 1 ? { low: hv.r.low, pick: hv.r.pick, mask: hv.r.mask, order: hv.order, li: hv.li } : null });
+  // Only the scanned floor and walls can be picked. Clicking anything else
+  // (furniture, plants, the TV) clears the selection.
+  if (S.sel.size) setSelection(S.selKind, []);
+  nudgeOnce();
+}
+let nudged = false;
+function nudgeOnce() {
+  if (nudged) return; nudged = true;
+  toast('Only floors and walls can be changed. If part of one is missing, select it and use ⋮ › Paint more area.', 5200);
 }
 function setLevel(s, d) {
   const lv = s.lv; if (!lv) return;
@@ -2156,11 +2327,10 @@ function bindStage() {
       if (hit) {
         const pr = prodOf(hit);
         tip(e, KIND[hit.kind], pr ? pr.name : 'Click to choose a product');
-        if (hoverSurf !== hit) { hoverSurf = hit; hoverTint = S.sel.has(hit.id) ? null : tintFrom(hit.mask); draw(); }
+        if (hoverSurf !== hit) { hoverSurf = hit; hoverTint = S.sel.has(hit.id) ? null : prodOf(hit) ? tintCanvas(hit.mask, [255, 255, 255], 46, tintC, true) : tintFrom(hit.mask); draw(); }
       } else {
         if (hoverSurf) { hoverSurf = null; hoverTint = null; draw(); }
-        if (S.source === 'photo' && SAM.encoded) { Hover.request(p.x, p.y); if (!hoverTint) tip(null); else tip(e, 'Add this area', 'Click to add'); }
-        else tip(null);
+        tip(null);
       }
       return;
     }
@@ -2245,7 +2415,7 @@ function renderSide() {
     const intro = document.createElement('p'); intro.className = 's-intro';
     intro.textContent = S.surfaces.length ? 'Click a surface in your photo, or pick a category.' : 'Pick a category to browse.';
     const cats = document.createElement('div'); cats.className = 'cats';
-    for (const [k, label] of CATS) {
+    for (const [k, label] of CATS_ON) {
       const ps = allProducts().filter((p) => p.use.includes(k)), n = ofKind(k).length;
       const b = document.createElement('button'); b.type = 'button'; b.className = 'cat';
       const t = document.createElement('div'); t.innerHTML = `<b>${esc(label)}</b><span>${ps.length} products${n ? ` · ${n} in your photo` : ''}</span>`;
@@ -2328,7 +2498,7 @@ function renderBar() {
   const sel = selected(), s = sel[0], p = prodOf(s);
   const chip = $('#pchip'); chip.textContent = '';
   const prods = [...new Set(sel.map((x) => x.productId))];
-  if (!s) { chip.className = 'pchip none'; chip.textContent = S.surfaces.length ? 'Select a floor, wall or countertop' : 'Mark a surface to start'; chip.disabled = true; }
+  if (!s) { chip.className = 'pchip none'; chip.textContent = S.surfaces.length ? 'Select a floor or a wall' : 'Mark a surface to start'; chip.disabled = true; }
   else if (!p || prods.length > 1) { chip.className = 'pchip none'; chip.disabled = true; chip.textContent = prods.length > 1 ? `${sel.length} ${KINDS[s.kind]} · mixed products` : `${sel.length > 1 ? sel.length + ' ' + KINDS[s.kind] : KIND[s.kind]} · pick a product on the left`; }
   else {
     chip.className = 'pchip'; chip.disabled = false;
@@ -2371,9 +2541,9 @@ function openPop(k) {
   if (k === 'scale') h = head('Tile scale') + R('scale', 'Scale', 25, 300, 1, '%') + `<p class="note">${p && p.sizeKnown !== false ? `Shown at ${esc(p.sizeLabel)} when the scale is 100%.` : 'Scale is approximate until the exact size is confirmed.'}</p><div class="acts"><button class="btn sm" type="button" data-scale="1">Reset to 100%</button></div>`;
   if (k === 'light') h = head('Lighting') + R('light', 'Room light on the tiles', 0, 100, 1, '%') + R('detail', 'Shadow detail', 0, 100, 1, '%') + R('bright', 'Brightness', 50, 150, 1, '%');
   if (k === 'refl') h = head('Reflections') + R('refl', 'Strength', 0, 150, 1, '%') + '<p class="note">Polished and glossy finishes mirror the room. Matt finishes stay flat.</p>';
-  if (k === 'area') h = head(sel.length > 1 ? `${sel.length} ${KINDS[s.kind]}` : s.name) + `<div class="row" style="margin-bottom:6px"><label>This surface is a</label></div><div class="seg">${Object.entries(KIND).map(([kk, l]) => `<button type="button" data-kind="${kk}" class="${s.kind === kk ? 'on' : ''}">${l}</button>`).join('')}</div>`
+  if (k === 'area') h = head(sel.length > 1 ? `${sel.length} ${KINDS[s.kind]}` : s.name) + `<div class="row" style="margin-bottom:6px"><label>This surface is a</label></div><div class="seg">${Object.entries(KIND).filter(([kk]) => ACTIVE.includes(kk)).map(([kk, l]) => `<button type="button" data-kind="${kk}" class="${s.kind === kk ? 'on' : ''}">${l}</button>`).join('')}</div>`
     + (s.lv && sel.length === 1 ? `<div class="row" style="margin-bottom:6px"><label>Selected area</label><span style="font-size:12px;color:var(--muted)">size ${s.lv.li + 1} of ${s.lv.order.length}</span></div><div class="seg"><button type="button" data-lvl="-1" ${s.lv.li === 0 ? 'disabled' : ''}>Smaller</button><button type="button" data-lvl="1" ${s.lv.li === s.lv.order.length - 1 ? 'disabled' : ''}>Larger</button></div>` : '')
-    + `<div class="acts"><button class="btn sm" type="button" data-tool="add">Paint more</button><button class="btn sm" type="button" data-tool="erase">Erase</button><button class="btn sm" type="button" data-tool="persp">Perspective</button><button class="btn sm" type="button" data-act="reauto">Auto-fit</button></div>`
+    + `<div class="acts"><button class="btn sm" type="button" data-tool="persp">Perspective</button><button class="btn sm" type="button" data-act="reauto">Auto-fit</button></div>`
     + estimateHtml(sel);
   if (k === 'remove') h = head('Remove') + `<div class="acts" style="display:grid"><button class="btn" type="button" data-act="clear" ${p ? '' : 'disabled'}>Remove product</button><button class="btn" type="button" data-act="del" style="color:var(--danger);border-color:var(--danger)">Delete ${sel.length > 1 ? 'these areas' : 'this area'}</button></div>`;
   pop.innerHTML = h; pop.classList.add('show');
@@ -2552,6 +2722,7 @@ function bindLanding() {
 /* ---------------------------------------------------------------- init */
 function bindUi() {
   $('#back').addEventListener('click', showLanding); $('#change').addEventListener('click', showLanding);
+  $('#enhBtn').addEventListener('click', () => toggleOriginal());
   $('#compare').addEventListener('click', () => setTool(S.tool === 'compare' ? 'select' : 'compare'));
   $('#zoomIn').addEventListener('click', () => setZoom(S.zoom + 0.5)); $('#zoomOut').addEventListener('click', () => setZoom(S.zoom - 0.5));
   $('#share').addEventListener('click', openShare); $('#download').addEventListener('click', saveImage);

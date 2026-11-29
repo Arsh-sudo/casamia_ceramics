@@ -1,8 +1,29 @@
 # Casamia Room Visualizer
 
-A standalone web page for casamiauae.com. A customer uploads a photo of a room (or sends it from their phone by scanning a QR code). The page scans the photo for floors, walls and countertops and lays any tile or slab on them in true perspective.
+A standalone web page for casamiauae.com. A customer uploads a photo of a room (or sends it from their phone by scanning a QR code). The page scans the photo for floors and walls and lays any tile or slab on them in true perspective.
 
 The product list currently uses Nabina Ceramic's range as a stand-in until Casamia's own feed is connected.
+
+## Departments
+
+The MVP shows Tiles only (floor tiles and wall tiles). Sanitary ware, Furniture & lighting and Kitchens & worktops are set up in `DEPARTMENTS` in app.js. To switch one on, set `on: true` and give its products `dept: '<id>'`.
+
+## Photo enhancement
+
+Every uploaded photo is corrected before the scan:
+- colour balance
+- exposure
+- shadow lift
+- noise reduction
+- sharpening
+
+It's measured per photo, capped, and never adds or removes anything. The "Enhanced" button in the top bar switches to the original photo and back. Demo rooms are not enhanced.
+
+## Only floors and walls are selectable
+
+After the scan, only the detected floor and walls react to hover and click. Furniture, plants, TVs and anything else in the photo can't be selected or tiled; they stay in front of the new surface. Edge fixes (Paint more area, Erase area, Draw a new area) are in the ⋮ menu.
+
+Countertop detection is built but switched off: set `ENABLE_COUNTERS = true` in app.js (search for it) to turn it back on.
 
 ## What customers get
 
